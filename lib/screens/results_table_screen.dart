@@ -148,20 +148,8 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
           
           const SizedBox(height: 24),
           
-          // Additional verification cards will go here in the future
-          Text(
-            'Additional Verification Cards',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Other verification cards will appear here as needed.',
-            style: TextStyle(color: Colors.grey[500]),
-          ),
+          // ITV Distance Calculation Card
+          _buildITVDistanceCard(),
         ],
       ),
     );
@@ -645,6 +633,559 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                 fontSize: 13,
                 fontFamily: 'Courier',
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildITVDistanceCard() {
+    final itvCalculation = _calculateITVDistance();
+    final bool hasValidData = itvCalculation['valid'] ?? false;
+    final int? distance = itvCalculation['distance'];
+    final List<Map<String, dynamic>> validRows = itvCalculation['valid_rows'] ?? [];
+    final List<String> excludedReasons = itvCalculation['excluded_reasons'] ?? [];
+
+    return Card(
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: hasValidData ? Colors.blue : Colors.orange,
+          width: 2,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => _showITVDistanceDetails(itvCalculation),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: hasValidData ? Colors.blue[50] : Colors.orange[50],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      hasValidData ? Icons.speed : Icons.warning_amber,
+                      size: 32,
+                      color: hasValidData ? Colors.blue[700] : Colors.orange[700],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'ITV Distance Calculation',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          hasValidData
+                              ? 'CALCULATED'
+                              : 'INSUFFICIENT DATA',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: hasValidData ? Colors.blue[700] : Colors.orange[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: Colors.grey[400],
+                    size: 32,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              const Divider(),
+
+              const SizedBox(height: 16),
+
+              // Distance display or warning
+              if (hasValidData && distance != null)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Colors.blue[50]!, Colors.blue[100]!],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.blue[200]!),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.straighten, color: Colors.blue[700], size: 32),
+                      const SizedBox(width: 16),
+                      Column(
+                        children: [
+                          Text(
+                            '${distance.toStringAsFixed(0)} km',
+                            style: TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue[900],
+                            ),
+                          ),
+                          Text(
+                            'Distance between last 2 valid ITVs',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.blue[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.orange[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange[200]!),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Colors.orange[700],
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Need at least 2 valid ITV records to calculate distance',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.orange[900],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 16),
+
+              // Valid rows summary
+              if (validRows.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.check_circle, color: Colors.green, size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Valid ITV Records: ${validRows.length}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (validRows.length >= 2) ...[
+                        const SizedBox(height: 12),
+                        ...validRows.take(2).map((row) => Padding(
+                          padding: const EdgeInsets.only(left: 24, top: 4),
+                          child: Text(
+                            '${row['fecha_itv']} - ${row['kilometros']} km',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey[700],
+                              fontFamily: 'Courier',
+                            ),
+                          ),
+                        )),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+
+              if (excludedReasons.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red[50],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.cancel, color: Colors.red[700], size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Excluded Records: ${excludedReasons.length}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: Colors.red[900],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 20),
+
+              // Click to view details
+              Center(
+                child: Text(
+                  'Click to view detailed filtering logic',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey[600],
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Map<String, dynamic> _calculateITVDistance() {
+    final historialItv = _data['historial_itv'] as List? ?? [];
+    
+    if (historialItv.isEmpty) {
+      return {
+        'valid': false,
+        'distance': null,
+        'valid_rows': <Map<String, dynamic>>[],
+        'excluded_reasons': <String>[],
+        'all_rows': <Map<String, dynamic>>[],
+      };
+    }
+
+    List<Map<String, dynamic>> allRows = [];
+    List<Map<String, dynamic>> validRows = [];
+    List<String> excludedReasons = [];
+
+    // Parse and sort by fecha_itv
+    for (var item in historialItv) {
+      if (item is Map) {
+        allRows.add(Map<String, dynamic>.from(item));
+      }
+    }
+
+    // Sort by fecha_itv ascending (simplified - assumes DD/MM/YYYY format)
+    allRows.sort((a, b) {
+      final dateA = a['fecha_itv']?.toString() ?? '';
+      final dateB = b['fecha_itv']?.toString() ?? '';
+      return dateA.compareTo(dateB);
+    });
+
+    // Filter valid rows
+    int? previousKm;
+    for (var row in allRows) {
+      final resultado = row['resultado']?.toString().toUpperCase() ?? '';
+      final kilometrosStr = row['kilometros']?.toString() ?? '0';
+      final kilometros = int.tryParse(kilometrosStr.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final fechaItv = row['fecha_itv']?.toString() ?? '';
+
+      // Check if resultado is DESFAVORABLE or NEGATIVO
+      if (resultado == 'DESFAVORABLE' || resultado == 'NEGATIVO') {
+        excludedReasons.add('Excluded: $fechaItv - Resultado: $resultado');
+        continue;
+      }
+
+      // Check if kilometros < previous (data inconsistency)
+      if (previousKm != null && kilometros < previousKm) {
+        excludedReasons.add('Excluded: $fechaItv - Kilometros ($kilometros km) < Previous ($previousKm km)');
+        continue;
+      }
+
+      // Valid row
+      validRows.add(row);
+      previousKm = kilometros;
+    }
+
+    // Calculate distance between last 2 valid rows
+    int? distance;
+    if (validRows.length >= 2) {
+      final lastRow = validRows[validRows.length - 1];
+      final secondLastRow = validRows[validRows.length - 2];
+
+      final lastKm = int.tryParse(
+        lastRow['kilometros']?.toString().replaceAll(RegExp(r'[^0-9]'), '') ?? '0'
+      ) ?? 0;
+      final secondLastKm = int.tryParse(
+        secondLastRow['kilometros']?.toString().replaceAll(RegExp(r'[^0-9]'), '') ?? '0'
+      ) ?? 0;
+
+      distance = lastKm - secondLastKm;
+    }
+
+    return {
+      'valid': validRows.length >= 2,
+      'distance': distance,
+      'valid_rows': validRows.reversed.toList(), // Most recent first for display
+      'excluded_reasons': excludedReasons,
+      'all_rows': allRows,
+    };
+  }
+
+  void _showITVDistanceDetails(Map<String, dynamic> calculation) {
+    final List<Map<String, dynamic>> validRows = calculation['valid_rows'] ?? [];
+    final List<String> excludedReasons = calculation['excluded_reasons'] ?? [];
+    final List<Map<String, dynamic>> allRows = calculation['all_rows'] ?? [];
+    final int? distance = calculation['distance'];
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.speed, color: Colors.blue),
+            SizedBox(width: 12),
+            Text('ITV Distance Calculation Logic'),
+          ],
+        ),
+        content: Container(
+          width: double.maxFinite,
+          constraints: const BoxConstraints(maxHeight: 600),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Filtering Rules
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Filtering Rules:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildRuleItem('1. Exclude resultado = "DESFAVORABLE" or "NEGATIVO"'),
+                      _buildRuleItem('2. Exclude if kilometros < previous record'),
+                      _buildRuleItem('3. Sort by fecha_itv ascending'),
+                      _buildRuleItem('4. Select last 2 valid rows'),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // All ITV Records
+                const Text(
+                  'All ITV Records (sorted by date):',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                ...allRows.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final row = entry.value;
+                  final isValid = validRows.any((v) => 
+                    v['fecha_itv'] == row['fecha_itv'] && 
+                    v['kilometros'] == row['kilometros']
+                  );
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isValid ? Colors.green[50] : Colors.red[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isValid ? Colors.green[200]! : Colors.red[200]!,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isValid ? Icons.check_circle : Icons.cancel,
+                          color: isValid ? Colors.green[700] : Colors.red[700],
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Record ${index + 1}: ${row['fecha_itv']}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Kilometros: ${row['kilometros']} | Resultado: ${row['resultado']}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+
+                if (excludedReasons.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Exclusion Reasons:',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...excludedReasons.map((reason) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.close, color: Colors.red[700], size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            reason,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+                ],
+
+                const SizedBox(height: 24),
+
+                // Final Calculation
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: validRows.length >= 2 ? Colors.blue[50] : Colors.orange[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: validRows.length >= 2 ? Colors.blue : Colors.orange,
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Final Calculation:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: validRows.length >= 2 ? Colors.blue[900] : Colors.orange[900],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (validRows.length >= 2 && distance != null) ...[
+                        Text(
+                          'Last ITV: ${validRows[0]['fecha_itv']} - ${validRows[0]['kilometros']} km',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        Text(
+                          'Previous ITV: ${validRows[1]['fecha_itv']} - ${validRows[1]['kilometros']} km',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Distance: $distance km',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue[900],
+                          ),
+                        ),
+                      ] else
+                        Text(
+                          'Insufficient valid records (need at least 2)',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.orange[800],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRuleItem(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.arrow_right, size: 16, color: Colors.blue[700]),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 13),
             ),
           ),
         ],
