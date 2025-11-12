@@ -126,17 +126,32 @@ window.renderPdfPage = async function(canvasId, overlayId, pageNumber, scale, en
     // Cancel any ongoing render operations to prevent canvas conflicts
     if (window.currentRenderTask) {
       try {
-        await window.currentRenderTask.cancel();
+        console.log('Cancelling previous render task...');
+        window.currentRenderTask.cancel();
+        window.currentRenderTask = null;
+        // Wait a moment for cancellation to complete
+        await new Promise(resolve => setTimeout(resolve, 100));
       } catch (e) {
-        // Ignore cancellation errors
+        console.log('Previous render task cancellation:', e.name);
+        // Ignore cancellation errors - they're expected
       }
     }
     
     // Start new render and store the task
-    window.currentRenderTask = page.render(renderContext);
-    await window.currentRenderTask.promise;
-    window.currentRenderTask = null;
-    console.log('✅ PDF page rendered successfully');
+    try {
+      window.currentRenderTask = page.render(renderContext);
+      await window.currentRenderTask.promise;
+      window.currentRenderTask = null;
+      console.log('✅ PDF page rendered successfully');
+    } catch (renderError) {
+      window.currentRenderTask = null;
+      if (renderError.name === 'RenderingCancelledException') {
+        console.log('Render was cancelled (expected behavior)');
+        // Don't throw - this is normal when rapidly switching pages
+      } else {
+        throw renderError;
+      }
+    }
     
     // Filter entities for current page only
     const pageEntities = entities.filter(e => e.page === pageNumber);
