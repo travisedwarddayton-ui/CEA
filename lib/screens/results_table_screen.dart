@@ -3,7 +3,9 @@ import 'package:grecert_cae_processor/services/document_ai_service.dart';
 import 'package:flutter/foundation.dart';
 
 class ResultsTableScreen extends StatefulWidget {
-  const ResultsTableScreen({super.key});
+  final String? certificateId;
+  
+  const ResultsTableScreen({super.key, this.certificateId});
 
   @override
   State<ResultsTableScreen> createState() => _ResultsTableScreenState();
@@ -32,9 +34,15 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
     try {
       if (kDebugMode) {
         debugPrint('🔍 Loading data from database...');
+        if (widget.certificateId != null) {
+          debugPrint('   Certificate ID: ${widget.certificateId}');
+        }
       }
 
-      final result = await DocumentAIService.queryLatestDocument();
+      // Query specific certificate if ID provided, otherwise get latest
+      final result = widget.certificateId != null
+          ? await DocumentAIService.queryLatestDocument(certificateId: widget.certificateId)
+          : await DocumentAIService.queryLatestDocument();
 
       if (result['success'] == true) {
         final dbData = result['data'] as Map<String, dynamic>;

@@ -34,12 +34,17 @@ class DocumentProvider extends ChangeNotifier {
     }
   }
   
-  void setExtractedData(Map<String, dynamic> data, List<EntityBox> entities) {
+  void setExtractedData(
+    Map<String, dynamic> data, 
+    List<EntityBox> entities, 
+    {String? certificateId}
+  ) {
     if (_currentDocument != null) {
       _currentDocument = _currentDocument!.copyWith(
         extractedData: data,
         entities: entities,
         status: CAEDocumentStatus.completed,
+        certificateId: certificateId,
       );
       _isProcessing = false;
       notifyListeners();

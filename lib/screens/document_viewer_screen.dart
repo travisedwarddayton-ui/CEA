@@ -58,9 +58,13 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
             .map((e) => EntityBox.fromJson(e as Map<String, dynamic>))
             .toList();
 
+        // Get certificate_id from result
+        final certificateId = result['certificate_id'] as String?;
+
         provider.setExtractedData(
           result['data'] as Map<String, dynamic>,
           boxes,
+          certificateId: certificateId,
         );
 
         setState(() {
@@ -120,10 +124,15 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           
           return FloatingActionButton.extended(
             onPressed: () {
+              // Get certificate ID from current document
+              final certificateId = provider.currentDocument?.certificateId;
+              
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ResultsTableScreen(),
+                  builder: (context) => ResultsTableScreen(
+                    certificateId: certificateId,
+                  ),
                 ),
               );
             },
