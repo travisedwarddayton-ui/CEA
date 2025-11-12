@@ -28,6 +28,11 @@ window.loadPdfWithBoxes = async function(canvasId, overlayId, pdfUrl, scale, ent
     await renderPdfPage(canvasId, overlayId, 1, scale, entities);
     
   } catch (error) {
+    // Suppress RenderingCancelledException
+    if (error && error.name === 'RenderingCancelledException') {
+      console.log('PDF load cancelled (suppressed)');
+      return; // Don't report as error
+    }
     console.error('Error loading PDF:', error);
     if (window.onPdfError) {
       window.onPdfError(error.message || 'Unknown error');
@@ -147,7 +152,8 @@ window.renderPdfPage = async function(canvasId, overlayId, pageNumber, scale, en
       window.currentRenderTask = null;
       if (renderError.name === 'RenderingCancelledException') {
         console.log('Render was cancelled (expected behavior)');
-        // Don't throw - this is normal when rapidly switching pages
+        // Return early - don't try to draw boxes on cancelled render
+        return;
       } else {
         throw renderError;
       }
@@ -162,6 +168,11 @@ window.renderPdfPage = async function(canvasId, overlayId, pageNumber, scale, en
     console.log('✅ Bounding boxes drawn:', pageEntities.length);
     
   } catch (error) {
+    // Suppress RenderingCancelledException at this level too
+    if (error && error.name === 'RenderingCancelledException') {
+      console.log('Render cancelled at outer level (suppressed)');
+      return; // Don't throw
+    }
     console.error('❌ Error rendering page:', error);
     throw error;
   }
