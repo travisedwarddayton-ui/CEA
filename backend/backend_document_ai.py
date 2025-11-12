@@ -15,8 +15,8 @@ app = Flask(__name__)
 CORS(app)  # Enable CORS for Flutter web
 
 # Google Document AI configuration
-PROJECT_ID = "181508378788"
-LOCATION = "us"  # Fixed: Processor is in US region, not EU
+PROJECT_ID = "studio-1328044589-2fff1"  # Using service account's project
+LOCATION = "eu"  # Processor is in EU region as per original endpoint
 PROCESSOR_ID = "4350304ff82aa3f9"
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
