@@ -10,13 +10,91 @@ import json
 from google.cloud import documentai_v1 as documentai
 from google.oauth2 import service_account
 import traceback
+import psycopg2
+import uuid
+from datetime import datetime
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for Flutter web
 
+# Database configuration
+DB_CONFIG = {
+    'host': 'x7un87aw1e.lkb3b7qxlu.tsdb.cloud.timescale.com',
+    'port': 38596,
+    'database': 'postgres',
+    'user': 'tsdbadmin',
+    'password': 'REDACTED_DB_CRED'
+}
+
+def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms):
+    """Save processed certificate to PostgreSQL database"""
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        cursor = conn.cursor()
+        
+        # Set search path to tsdbadmin schema
+        cursor.execute("SET search_path TO tsdbadmin;")
+        
+        # Insert into certificates table
+        cursor.execute("""
+            INSERT INTO certificates (
+                id, file_name, file_size, status,
+                certificate_number, issue_date, valid_until,
+                building_address, building_type, energy_class,
+                energy_rating, energy_rating_unit,
+                co2_emissions, co2_emissions_unit,
+                inspector_name, inspector_id,
+                total_pages, processing_time_ms,
+                processed_at
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            )
+        """, (
+            certificate_id, filename, file_size, 'completed',
+            extracted_data.get('certificate_number'),
+            extracted_data.get('issue_date'),
+            extracted_data.get('valid_until'),
+            extracted_data.get('building_address'),
+            extracted_data.get('building_type'),
+            extracted_data.get('energy_class'),
+            extracted_data.get('energy_rating'),
+            extracted_data.get('energy_rating_unit'),
+            extracted_data.get('co2_emissions'),
+            extracted_data.get('co2_emissions_unit'),
+            extracted_data.get('inspector_name'),
+            extracted_data.get('inspector_id'),
+            total_pages, processing_time_ms,
+            datetime.now()
+        ))
+        
+        # Insert entities
+        for entity in entities:
+            cursor.execute("""
+                INSERT INTO entities (
+                    certificate_id, page_number, entity_type, entity_text,
+                    confidence, x1, y1, x2, y2
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                certificate_id, entity['page'], entity.get('type'),
+                entity['text'], entity['confidence'],
+                entity['x1'], entity['y1'], entity['x2'], entity['y2']
+            ))
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
+        
+        print(f"✅ Saved to database: {certificate_id}")
+        return True
+        
+    except Exception as e:
+        print(f"❌ Database error: {e}")
+        traceback.print_exc()
+        return False
+
 # Google Document AI configuration
 PROJECT_ID = "studio-1328044589-2fff1"  # Using service account's project
-LOCATION = "eu"  # Processor is in EU region as per original endpoint
+LOCATION = "us"  # Processor is deployed in US region (error confirmed this)
 PROCESSOR_ID = "4350304ff82aa3f9"
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
@@ -135,11 +213,28 @@ def process_document():
         for key, value in extracted_data.items():
             print(f"   • {key}: {value}")
         
+        # Generate certificate ID
+        certificate_id = str(uuid.uuid4())
+        filename = data.get('filename', 'unknown.pdf')
+        
+        # Save to database
+        db_saved = save_to_database(
+            certificate_id=certificate_id,
+            filename=filename,
+            file_size=len(pdf_content),
+            extracted_data=extracted_data,
+            entities=entities_list,
+            total_pages=len(document.pages),
+            processing_time_ms=0  # TODO: track actual processing time
+        )
+        
         return jsonify({
             "success": True,
+            "certificate_id": certificate_id,
             "data": extracted_data,
             "entities": entities_list,
             "total_pages": len(document.pages),
+            "database_saved": db_saved,
             "text": document.text[:500] if document.text else ""  # First 500 chars
         })
         
