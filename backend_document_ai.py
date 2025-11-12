@@ -60,23 +60,30 @@ def upload_to_gcs(certificate_id, pdf_content, original_filename):
         traceback.print_exc()
         return None
 
-def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms, raw_response=None, gcs_uri=None):
+def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms, raw_response=None, gcs_uri=None, pdf_content=None):
     """Save processed certificate to PostgreSQL database"""
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cursor = conn.cursor()
         
         # Save raw JSON response to raw.raw_transport_tra020
+        # Table structure: id, matricula, batch_id, file_name, file_hash, created_at, data
         if raw_response:
             cursor.execute("SET search_path TO raw;")
+            
+            # Generate file hash for deduplication (optional)
+            import hashlib
+            file_hash = hashlib.md5(pdf_content).hexdigest() if pdf_content else None
+            
             cursor.execute("""
                 INSERT INTO raw_transport_tra020 (
-                    id, file_name, raw_response, processing_time_ms, status
+                    id, file_name, data, file_hash, created_at
                 ) VALUES (%s, %s, %s, %s, %s)
             """, (
                 certificate_id, filename, 
-                json.dumps(raw_response),  # Store as JSONB
-                processing_time_ms, 'completed'
+                json.dumps(raw_response),  # Store as JSONB in 'data' column
+                file_hash,
+                datetime.now()
             ))
         
         # Set search path to raw schema for other tables too
@@ -309,7 +316,8 @@ def process_document():
             total_pages=len(document.pages),
             processing_time_ms=0,  # TODO: track actual processing time
             raw_response=raw_response,
-            gcs_uri=gcs_uri
+            gcs_uri=gcs_uri,
+            pdf_content=pdf_content
         )
         
         return jsonify({
