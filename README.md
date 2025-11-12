@@ -306,3 +306,50 @@ For issues and questions, please open a GitHub issue or contact the development 
 ---
 
 **Built with ❤️ using Flutter and Google Cloud AI**
+
+## 🌐 Deployment Notes
+
+### Backend URL Configuration
+
+The Flutter web app needs to communicate with the backend service. Update the backend URL in `lib/services/document_ai_service.dart`:
+
+```dart
+// For local development
+static const String backendUrl = 'http://localhost:5001/process';
+
+// For production/sandbox deployment
+static const String backendUrl = 'https://your-backend-url.com/process';
+```
+
+**Important:** The backend must be publicly accessible when deploying the Flutter web app, as browsers cannot access `localhost` from a remote web app.
+
+### Running Both Services
+
+1. **Start Backend** (Port 5001):
+   ```bash
+   python3 backend/backend_document_ai.py
+   ```
+
+2. **Build & Serve Frontend** (Port 5060):
+   ```bash
+   flutter build web --release
+   cd build/web
+   python3 -m http.server 5060
+   ```
+
+3. **Access Application**:
+   - Frontend: http://localhost:5060
+   - Backend Health: http://localhost:5001/health
+
+### CORS Configuration
+
+The backend Flask service has CORS enabled by default:
+```python
+from flask_cors import CORS
+CORS(app)  # Allows all origins
+```
+
+For production, restrict CORS to specific domains:
+```python
+CORS(app, resources={r"/*": {"origins": "https://yourdomain.com"}})
+```
