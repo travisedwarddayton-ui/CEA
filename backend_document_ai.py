@@ -93,9 +93,9 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
         return False
 
 # Google Document AI configuration
-PROJECT_ID = "studio-1328044589-2fff1"  # Using service account's project
-LOCATION = "us"  # Processor is deployed in US region (error confirmed this)
-PROCESSOR_ID = "4350304ff82aa3f9"
+PROJECT_ID = "181508378788"  # Numeric project ID (from processor creation)
+LOCATION = "us"  # Processor is deployed in US region
+PROCESSOR_ID = "597eeebe3dbe5183"  # Newly created CAE Certificate Processor
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
 # Initialize Document AI client
