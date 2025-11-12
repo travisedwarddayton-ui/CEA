@@ -45,8 +45,6 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
         if (kDebugMode) {
           debugPrint('✅ Data loaded successfully');
           debugPrint('   Fields: ${extractedData.keys.length}');
-          debugPrint('   Available keys: ${extractedData.keys.toList()}');
-          debugPrint('   Sample data: ${extractedData.entries.take(5).map((e) => '${e.key}: ${e.value}').join(', ')}');
         }
       } else {
         throw Exception(result['error'] ?? 'Failed to load data');
@@ -67,8 +65,9 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Extracted Data - DGT Transport Certificate'),
-        backgroundColor: Colors.blue[700],
+        title: const Text('DGT Transport Certificate - Database View'),
+        backgroundColor: Colors.blue[800],
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -124,307 +123,240 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                     ),
                   ),
                 )
-              : _data.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.info_outline,
-                              size: 64, color: Colors.grey[400]),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No extracted data available',
-                            style: TextStyle(
-                                fontSize: 18, color: Colors.grey[600]),
-                          ),
-                        ],
-                      ),
-                    )
-                  : _buildDataTable(),
+              : _buildDatabaseTable(),
     );
   }
 
-  Widget _buildDataTable() {
-    // Check if we have detailed extraction data
-    final hasDetailedData = _data.keys.any((key) => 
-      key != 'generic_entities' && _data[key] != null && _data[key].toString().isNotEmpty
-    );
+  Widget _buildDatabaseTable() {
+    // Required columns in order
+    final columns = [
+      'batch_id',
+      'fuente_pdf',
+      'hash_pdf',
+      'matricula',
+      'marca',
+      'modelo',
+      'bastidor',
+      'tipo_vehiculo',
+      'servicio',
+      'renting',
+      'domicilio_vehiculo',
+      'etiqueta_medioambiental',
+      'fecha_matriculacion',
+      'fecha_primera_matriculacion',
+      'titular_actual',
+      'titular_cotitulares',
+      'historial_titulares',
+      'historial_itv',
+      'historial_cuentakilometros',
+      'informacion_tecnica',
+      'fecha_informe',
+      'solicitante',
+      'tasa',
+      'codigo_seguro_verificacion',
+      'canal',
+      'nif_interesado',
+      'comentarios',
+      'bajas',
+    ];
+
+    // Build technical information from individual fields
+    final informacionTecnica = _buildTechnicalInfo();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Debug info card
-          if (kDebugMode)
-            Card(
-              color: Colors.grey[100],
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '🔍 Debug Info',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Available fields: ${_data.keys.length}'),
-                    Text('Keys: ${_data.keys.join(', ')}'),
-                    const SizedBox(height: 8),
-                    Text(
-                      hasDetailedData 
-                        ? '✅ Detailed extraction data available' 
-                        : '⚠️ No detailed extraction - only generic_entities found',
-                      style: TextStyle(
-                        color: hasDetailedData ? Colors.green : Colors.orange,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          // Table header
+          Container(
+            padding: const EdgeInsets.all(16.0),
+            decoration: BoxDecoration(
+              color: Colors.blue[800],
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             ),
-          
-          if (!hasDetailedData)
-            Card(
-              color: Colors.orange[50],
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Row(
-                  children: [
-                    Icon(Icons.warning_amber, color: Colors.orange[700], size: 40),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'No Structured Data Available',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Colors.orange[900],
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'The Document AI processor did not extract detailed fields from this document. '
-                            'This may be because:\n'
-                            '• The document format is not recognized\n'
-                            '• The processor schema is not configured\n'
-                            '• The document was processed before schema setup\n\n'
-                            'Please re-upload the document to extract structured data.',
-                            style: TextStyle(color: Colors.orange[800]),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          
-          const SizedBox(height: 24),
-          
-          // Core Identification Fields
-          _buildSection(
-            '🔵 Core Identification Fields',
-            Colors.blue,
-            [
-              _buildDataRow('Matrícula', _data['matricula']),
-              _buildDataRow('Marca', _data['marca']),
-              _buildDataRow('Modelo', _data['modelo']),
-              _buildDataRow('Bastidor', _data['bastidor']),
-              _buildDataRow('Tipo Vehículo', _data['tipo_vehiculo']),
-              _buildDataRow('Servicio', _data['servicio']),
-              _buildDataRow('Renting', _data['renting']),
-              _buildDataRow(
-                  'Etiqueta Medioambiental', _data['etiqueta_medioambiental']),
-              _buildDataRow('Fecha Matriculación', _data['fecha_matriculacion']),
-              _buildDataRow('Fecha Primera Matriculación',
-                  _data['fecha_primera_matriculacion']),
-              _buildDataRow('Domicilio Vehículo', _data['domicilio_vehiculo']),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // Titularity (Ownership)
-          _buildSection(
-            '🟦 Titularity (Ownership)',
-            Colors.lightBlue,
-            [
-              _buildDataRow('Titular Actual', _data['titular_actual']),
-              _buildDataRow(
-                  'Titular Cotitulares', _data['titular_cotitulares']),
-              if (_data['historial_titulares'] != null)
-                _buildArrayTable(
-                  'Historial Titulares',
-                  _data['historial_titulares'],
-                  ['fecha_inicio', 'fecha_fin', 'tipo'],
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // ITV Inspection Records
-          _buildSection(
-            '🟨 ITV Inspection Records',
-            Colors.amber,
-            [
-              if (_data['historial_itv'] != null)
-                _buildArrayTable(
-                  'Historial ITV',
-                  _data['historial_itv'],
-                  [
-                    'fecha_itv',
-                    'fecha_caducidad',
-                    'estacion',
-                    'resultado',
-                    'kilometros',
-                    'defectos',
-                    'gravedad'
-                  ],
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // Odometer History
-          _buildSection(
-            '🟥 Odometer History',
-            Colors.red,
-            [
-              if (_data['historial_cuentakilometros'] != null)
-                _buildArrayTable(
-                  'Historial Cuentakilómetros',
-                  _data['historial_cuentakilometros'],
-                  ['fecha_lectura', 'lectura_km', 'responsable_lectura'],
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // Technical and Environmental Information
-          _buildSection(
-            '🟧 Technical and Environmental Information',
-            Colors.orange,
-            [
-              _buildDataRow('Cilindrada', _data['cilindrada']),
-              _buildDataRow('Combustible', _data['combustible']),
-              _buildDataRow('Nivel Emisiones', _data['nivel_emisiones']),
-              _buildDataRow('Tipo Alimentación', _data['tipo_alimentacion']),
-              _buildDataRow('Consumo Wh/km', _data['consumo_wh_km']),
-              _buildDataRow('Autonomía km', _data['autonomia_km']),
-              _buildDataRow('Categoría Vehículo Eléctrico',
-                  _data['categoria_vehiculo_electrico']),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // Report Metadata
-          _buildSection(
-            '🟪 Report Metadata',
-            Colors.purple,
-            [
-              _buildDataRow('Fecha Informe', _data['fecha_informe']),
-              _buildDataRow('Solicitante', _data['solicitante']),
-              _buildDataRow('Tasa', _data['tasa']),
-              _buildDataRow('Código Seguro Verificación',
-                  _data['codigo_seguro_verificacion']),
-              _buildDataRow('Canal', _data['canal']),
-              _buildDataRow('NIF Interesado', _data['nif_interesado']),
-            ],
-          ),
-
-          const SizedBox(height: 32),
-
-          // Optional Internal Columns
-          _buildSection(
-            '🟫 Optional Internal Columns',
-            Colors.brown,
-            [
-              _buildDataRow('Comentarios', _data['comentarios']),
-              _buildDataRow('Bajas', _data['bajas']),
-              _buildDataRow('Hash PDF', _data['hash_pdf']),
-              _buildDataRow('Fuente PDF', _data['fuente_pdf']),
-              _buildDataRow('Parsed At', _data['parsed_at']),
-              _buildDataRow('Batch ID', _data['batch_id']),
-            ],
-          ),
-
-          const SizedBox(height: 40),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSection(String title, Color color, List<Widget> children) {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+            child: Row(
               children: [
-                Container(
-                  width: 4,
-                  height: 24,
-                  color: color,
-                  margin: const EdgeInsets.only(right: 12),
-                ),
-                Text(
-                  title,
+                Icon(Icons.table_chart, color: Colors.white, size: 24),
+                const SizedBox(width: 12),
+                const Text(
+                  'raw.raw_transport_tra020 - Latest Record',
                   style: TextStyle(
-                    fontSize: 20,
+                    color: Colors.white,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: color.withValues(alpha: 0.8),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
+          ),
 
-  Widget _buildDataRow(String label, dynamic value) {
-    // Always show the row, even if value is null
-    final displayValue = value?.toString() ?? 'N/A';
-    final textColor = value == null ? Colors.grey[400] : Colors.grey[800];
+          // Table body
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey[300]!),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 40,
+                headingRowColor: WidgetStateProperty.all(Colors.grey[100]),
+                headingRowHeight: 56,
+                dataRowMinHeight: 48,
+                dataRowMaxHeight: 120,
+                border: TableBorder.all(color: Colors.grey[300]!, width: 1),
+                columns: const [
+                  DataColumn(
+                    label: Text(
+                      'COLUMN NAME',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'VALUE',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+                rows: columns.map((column) {
+                  dynamic value;
+                  
+                  // Special handling for informacion_tecnica
+                  if (column == 'informacion_tecnica') {
+                    value = informacionTecnica;
+                  } else {
+                    value = _data[column];
+                  }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 250,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+                  // Format value for display
+                  String displayValue;
+                  Color valueColor;
+
+                  if (value == null) {
+                    displayValue = 'N/A';
+                    valueColor = Colors.grey;
+                  } else if (value is List) {
+                    displayValue = 'Array (${value.length} items)';
+                    valueColor = Colors.blue[700]!;
+                  } else if (value is Map) {
+                    displayValue = 'Object (${value.keys.length} fields)';
+                    valueColor = Colors.purple[700]!;
+                  } else {
+                    displayValue = value.toString();
+                    valueColor = Colors.black87;
+                  }
+
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            column,
+                            style: TextStyle(
+                              fontFamily: 'Courier',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.blue[900],
+                            ),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Container(
+                          constraints: const BoxConstraints(maxWidth: 600),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: value is List || value is Map
+                              ? ElevatedButton.icon(
+                                  icon: const Icon(Icons.visibility, size: 16),
+                                  label: Text(displayValue),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    _showDetailedData(context, column, value);
+                                  },
+                                )
+                              : SelectableText(
+                                  displayValue,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: valueColor,
+                                    fontStyle: value == null
+                                        ? FontStyle.italic
+                                        : FontStyle.normal,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
               ),
             ),
           ),
-          Expanded(
-            child: Text(
-              displayValue,
-              style: TextStyle(
-                fontSize: 14,
-                color: textColor,
-                fontStyle: value == null ? FontStyle.italic : FontStyle.normal,
+
+          const SizedBox(height: 32),
+
+          // Legend
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'ℹ️ Legend',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        color: Colors.blue[700],
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('Array (List) - Click to view items'),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        color: Colors.purple[700],
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('Object (Map) - Click to view fields'),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('N/A - No data available'),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -433,68 +365,151 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
     );
   }
 
-  Widget _buildArrayTable(String title, dynamic arrayData, List<String> columns) {
-    if (arrayData == null) return const SizedBox.shrink();
-
-    List items = [];
-    if (arrayData is List) {
-      items = arrayData;
-    } else if (arrayData is Map) {
-      items = [arrayData];
+  String _buildTechnicalInfo() {
+    final parts = <String>[];
+    
+    if (_data['cilindrada'] != null) parts.add('Cilindrada: ${_data['cilindrada']}');
+    if (_data['combustible'] != null) parts.add('Combustible: ${_data['combustible']}');
+    if (_data['nivel_emisiones'] != null) parts.add('Nivel Emisiones: ${_data['nivel_emisiones']}');
+    if (_data['tipo_alimentacion'] != null) parts.add('Tipo Alimentación: ${_data['tipo_alimentacion']}');
+    if (_data['consumo_wh_km'] != null && _data['consumo_wh_km'] != 'N/A') {
+      parts.add('Consumo Wh/km: ${_data['consumo_wh_km']}');
     }
+    if (_data['autonomia_km'] != null && _data['autonomia_km'] != 'N/A') {
+      parts.add('Autonomía km: ${_data['autonomia_km']}');
+    }
+    if (_data['categoria_vehiculo_electrico'] != null && _data['categoria_vehiculo_electrico'] != 'N/A') {
+      parts.add('Categoría VE: ${_data['categoria_vehiculo_electrico']}');
+    }
+    
+    return parts.isEmpty ? 'N/A' : parts.join(', ');
+  }
 
-    if (items.isEmpty) return const SizedBox.shrink();
+  void _showDetailedData(BuildContext context, String columnName, dynamic data) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          columnName,
+          style: const TextStyle(fontFamily: 'Courier', fontWeight: FontWeight.bold),
+        ),
+        content: Container(
+          width: double.maxFinite,
+          constraints: const BoxConstraints(maxHeight: 500),
+          child: SingleChildScrollView(
+            child: data is List
+                ? _buildListView(data)
+                : data is Map
+                    ? _buildMapView(data)
+                    : SelectableText(data.toString()),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildListView(List list) {
+    if (list.isEmpty) {
+      return const Text('Empty array');
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 12),
         Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            decoration: TextDecoration.underline,
-          ),
+          'Array with ${list.length} items:',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(Colors.grey[100]),
-              columns: columns.map((col) {
-                return DataColumn(
-                  label: Text(
-                    col.toUpperCase(),
-                    style: const TextStyle(
+        ...list.asMap().entries.map((entry) {
+          final index = entry.key;
+          final item = entry.value;
+          
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Item ${index + 1}:',
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                      color: Colors.blue[700],
                     ),
                   ),
-                );
-              }).toList(),
-              rows: items.map((item) {
-                return DataRow(
-                  cells: columns.map((col) {
-                    final value = item is Map ? item[col] : '';
-                    return DataCell(
-                      Text(
-                        value?.toString() ?? 'N/A',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    );
-                  }).toList(),
-                );
-              }).toList(),
+                  const SizedBox(height: 8),
+                  if (item is Map)
+                    ...item.entries.map((e) => Padding(
+                          padding: const EdgeInsets.only(left: 16, top: 4),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 150,
+                                child: Text(
+                                  '${e.key}:',
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Expanded(
+                                child: SelectableText(
+                                  e.value is List
+                                      ? (e.value as List).join(', ')
+                                      : e.value.toString(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ))
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: SelectableText(item.toString()),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
+    );
+  }
+
+  Widget _buildMapView(Map map) {
+    if (map.isEmpty) {
+      return const Text('Empty object');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: map.entries.map((entry) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 150,
+                child: Text(
+                  '${entry.key}:',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              Expanded(
+                child: SelectableText(entry.value.toString()),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }
