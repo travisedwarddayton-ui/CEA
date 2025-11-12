@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 class DocumentAIService {
   // Backend proxy URL (public sandbox URL) - UPDATED
   static const String backendUrl = 'https://5001-i8dybaps6gjozlrqacaef-b32ec7bb.sandbox.novita.ai/process';
+  static const String queryUrl = 'https://5001-i8dybaps6gjozlrqacaef-b32ec7bb.sandbox.novita.ai/query_latest';
 
   static Future<Map<String, dynamic>> processDocument(Uint8List pdfBytes, {String? filename}) async {
     try {
@@ -77,6 +78,78 @@ class DocumentAIService {
     } catch (e) {
       if (kDebugMode) {
         debugPrint('❌ Error processing document: $e');
+      }
+
+      return {
+        'success': false,
+        'error': e.toString(),
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> queryLatestDocument({String? certificateId}) async {
+    try {
+      if (kDebugMode) {
+        debugPrint('🔍 Querying database for latest document...');
+        if (certificateId != null) {
+          debugPrint('   Certificate ID: $certificateId');
+        }
+      }
+
+      // Build query URL
+      final Uri uri = certificateId != null
+          ? Uri.parse('$queryUrl?certificate_id=$certificateId')
+          : Uri.parse(queryUrl);
+
+      // Call backend query endpoint
+      final response = await http.get(uri).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw Exception('Database query timeout after 10 seconds');
+        },
+      );
+
+      if (kDebugMode) {
+        debugPrint('   Response status: ${response.statusCode}');
+      }
+
+      if (response.statusCode == 200) {
+        final result = jsonDecode(response.body) as Map<String, dynamic>;
+
+        if (result['success'] == true) {
+          if (kDebugMode) {
+            debugPrint('✅ Database query successful!');
+            debugPrint('   Document ID: ${result['data']['id']}');
+            debugPrint('   Matricula: ${result['data']['matricula']}');
+            debugPrint('   File name: ${result['data']['file_name']}');
+          }
+
+          return {
+            'success': true,
+            'data': result['data'] as Map<String, dynamic>,
+          };
+        } else {
+          throw Exception(result['error'] ?? 'Unknown error from database query');
+        }
+      } else if (response.statusCode == 404) {
+        if (kDebugMode) {
+          debugPrint('⚠️ No records found in database');
+        }
+        return {
+          'success': false,
+          'error': 'No records found',
+        };
+      } else {
+        final errorBody = response.body;
+        if (kDebugMode) {
+          debugPrint('❌ Backend error: ${response.statusCode}');
+          debugPrint('   Error body: $errorBody');
+        }
+        throw Exception('Backend error: ${response.statusCode} - $errorBody');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('❌ Error querying database: $e');
       }
 
       return {
