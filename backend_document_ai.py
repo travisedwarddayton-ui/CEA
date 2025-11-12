@@ -75,64 +75,21 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
             import hashlib
             file_hash = hashlib.md5(pdf_content).hexdigest() if pdf_content else None
             
+            # Extract matricula from filename or extracted_data if available
+            matricula = extracted_data.get('matricula') or extracted_data.get('registration_number') or 'UNKNOWN'
+            
             cursor.execute("""
                 INSERT INTO raw_transport_tra020 (
-                    id, file_name, data, file_hash, created_at
-                ) VALUES (%s, %s, %s, %s, %s)
+                    id, matricula, file_name, data, file_hash, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s)
             """, (
-                certificate_id, filename, 
+                certificate_id, matricula, filename, 
                 json.dumps(raw_response),  # Store as JSONB in 'data' column
                 file_hash,
                 datetime.now()
             ))
         
-        # Set search path to raw schema for other tables too
-        cursor.execute("SET search_path TO raw;")
-        
-        # Insert into certificates table
-        cursor.execute("""
-            INSERT INTO certificates (
-                id, file_name, file_size, file_path, status,
-                certificate_number, issue_date, valid_until,
-                building_address, building_type, energy_class,
-                energy_rating, energy_rating_unit,
-                co2_emissions, co2_emissions_unit,
-                inspector_name, inspector_id,
-                total_pages, processing_time_ms,
-                processed_at
-            ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-            )
-        """, (
-            certificate_id, filename, file_size, gcs_uri, 'completed',
-            extracted_data.get('certificate_number'),
-            extracted_data.get('issue_date'),
-            extracted_data.get('valid_until'),
-            extracted_data.get('building_address'),
-            extracted_data.get('building_type'),
-            extracted_data.get('energy_class'),
-            extracted_data.get('energy_rating'),
-            extracted_data.get('energy_rating_unit'),
-            extracted_data.get('co2_emissions'),
-            extracted_data.get('co2_emissions_unit'),
-            extracted_data.get('inspector_name'),
-            extracted_data.get('inspector_id'),
-            total_pages, processing_time_ms,
-            datetime.now()
-        ))
-        
-        # Insert entities
-        for entity in entities:
-            cursor.execute("""
-                INSERT INTO entities (
-                    certificate_id, page_number, entity_type, entity_text,
-                    confidence, x1, y1, x2, y2
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (
-                certificate_id, entity['page'], entity.get('type'),
-                entity['text'], entity['confidence'],
-                entity['x1'], entity['y1'], entity['x2'], entity['y2']
-            ))
+        # ONLY save to raw.raw_transport_tra020 (other tables don't exist in raw schema)
         
         conn.commit()
         cursor.close()
