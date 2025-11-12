@@ -107,15 +107,20 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
 
 # Google Document AI configuration
 PROJECT_ID = "181508378788"  # Numeric project ID
-LOCATION = "us"  # Processor server deployment is in US region (confirmed by API error)
+LOCATION = "eu"  # Processor deployed in EU region
 PROCESSOR_ID = "4350304ff82aa3f9"  # Existing transport_tra020 processor
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
-# Initialize Document AI client
+# Initialize Document AI client with EU endpoint
 credentials = service_account.Credentials.from_service_account_file(
     SERVICE_ACCOUNT_FILE
 )
-client = documentai.DocumentProcessorServiceClient(credentials=credentials)
+# Use EU endpoint
+client_options = {"api_endpoint": "eu-documentai.googleapis.com"}
+client = documentai.DocumentProcessorServiceClient(
+    credentials=credentials,
+    client_options=client_options
+)
 
 # Processor name
 processor_name = client.processor_path(PROJECT_ID, LOCATION, PROCESSOR_ID)
