@@ -143,13 +143,35 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
           
           const SizedBox(height: 24),
           
-          // Main Eligibility Card
-          _buildEligibilityCard(eligibility),
-          
-          const SizedBox(height: 24),
-          
-          // ITV Distance Calculation Card
-          _buildITVDistanceCard(),
+          // Cards in responsive grid (side by side on larger screens)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Use grid layout for screens wider than 900px
+              if (constraints.maxWidth > 900) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _buildEligibilityCard(eligibility),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildITVDistanceCard(),
+                    ),
+                  ],
+                );
+              } else {
+                // Stack vertically on smaller screens
+                return Column(
+                  children: [
+                    _buildEligibilityCard(eligibility),
+                    const SizedBox(height: 16),
+                    _buildITVDistanceCard(),
+                  ],
+                );
+              }
+            },
+          ),
         ],
       ),
     );
@@ -211,11 +233,13 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
   Widget _buildEligibilityCard(Map<String, dynamic> eligibility) {
     final bool isEligible = eligibility['eligible'] ?? false;
     final String reason = eligibility['reason'] ?? '';
-    final List<String> checks = eligibility['checks'] ?? [];
     final List<String> warnings = eligibility['warnings'] ?? [];
+    final matricula = _data['matricula'] ?? 'N/A';
+    final batchId = _data['batch_id'] ?? 'N/A';
+    final titularActual = _data['titular_actual'] ?? 'N/A';
 
     return Card(
-      elevation: 4,
+      elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -227,43 +251,44 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
         onTap: () => _showDetailedEligibility(eligibility),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Header
+              // Header with icon and title
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: isEligible ? Colors.green[50] : Colors.red[50],
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       isEligible ? Icons.check_circle : Icons.cancel,
-                      size: 32,
+                      size: 28,
                       color: isEligible ? Colors.green[700] : Colors.red[700],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'CAE Eligibility Status',
+                          'CAE Eligibility',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: Colors.grey,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
                           isEligible ? 'ELIGIBLE' : 'NOT ELIGIBLE',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: isEligible ? Colors.green[700] : Colors.red[700],
                           ),
@@ -274,20 +299,27 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                   Icon(
                     Icons.chevron_right,
                     color: Colors.grey[400],
-                    size: 32,
+                    size: 24,
                   ),
                 ],
               ),
               
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 16),
               
-              const Divider(),
+              // Vehicle info
+              _buildCompactInfo('License Plate', matricula),
+              const SizedBox(height: 8),
+              _buildCompactInfo('Owner', titularActual),
+              const SizedBox(height: 8),
+              _buildCompactInfo('Batch ID', batchId),
               
               const SizedBox(height: 16),
               
-              // Main reason
+              // Main reason - compact
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: isEligible ? Colors.green[50] : Colors.red[50],
                   borderRadius: BorderRadius.circular(8),
@@ -300,14 +332,14 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                     Icon(
                       isEligible ? Icons.check : Icons.close,
                       color: isEligible ? Colors.green[700] : Colors.red[700],
-                      size: 20,
+                      size: 18,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         reason,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 13,
                           color: isEligible ? Colors.green[900] : Colors.red[900],
                           fontWeight: FontWeight.w500,
                         ),
@@ -317,15 +349,15 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                 ),
               ),
               
-              // Warnings if any
+              // Warnings if any - compact
               if (warnings.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 ...warnings.map((warning) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.orange[50],
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: Colors.orange[200]!),
                   ),
                   child: Row(
@@ -333,14 +365,14 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                       Icon(
                         Icons.warning_amber,
                         color: Colors.orange[700],
-                        size: 20,
+                        size: 16,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           warning,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 12,
                             color: Colors.orange[900],
                           ),
                         ),
@@ -350,15 +382,15 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                 )),
               ],
               
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               
-              // Click to view details
+              // Click hint - compact
               Center(
                 child: Text(
-                  'Click to view detailed verification logic',
+                  'Click for details',
                   style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey[600],
+                    fontSize: 12,
+                    color: Colors.grey[500],
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -367,6 +399,35 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCompactInfo(String label, String value) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 100,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontFamily: 'Courier',
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 
@@ -646,9 +707,12 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
     final int? distance = itvCalculation['distance'];
     final List<Map<String, dynamic>> validRows = itvCalculation['valid_rows'] ?? [];
     final List<String> excludedReasons = itvCalculation['excluded_reasons'] ?? [];
+    final matricula = _data['matricula'] ?? 'N/A';
+    final batchId = _data['batch_id'] ?? 'N/A';
+    final titularActual = _data['titular_actual'] ?? 'N/A';
 
     return Card(
-      elevation: 4,
+      elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -660,45 +724,44 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
         onTap: () => _showITVDistanceDetails(itvCalculation),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Header
+              // Header with icon and title
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: hasValidData ? Colors.blue[50] : Colors.orange[50],
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       hasValidData ? Icons.speed : Icons.warning_amber,
-                      size: 32,
+                      size: 28,
                       color: hasValidData ? Colors.blue[700] : Colors.orange[700],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'ITV Distance Calculation',
+                          'ITV Distance',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: Colors.grey,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          hasValidData
-                              ? 'CALCULATED'
-                              : 'INSUFFICIENT DATA',
+                          hasValidData ? 'CALCULATED' : 'INSUFFICIENT',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: hasValidData ? Colors.blue[700] : Colors.orange[700],
                           ),
@@ -709,60 +772,68 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                   Icon(
                     Icons.chevron_right,
                     color: Colors.grey[400],
-                    size: 32,
+                    size: 24,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 16),
 
-              const Divider(),
+              // Vehicle info
+              _buildCompactInfo('License Plate', matricula),
+              const SizedBox(height: 8),
+              _buildCompactInfo('Owner', titularActual),
+              const SizedBox(height: 8),
+              _buildCompactInfo('Batch ID', batchId),
 
               const SizedBox(height: 16),
 
-              // Distance display or warning
+              // Distance display or warning - compact
               if (hasValidData && distance != null)
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [Colors.blue[50]!, Colors.blue[100]!],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.blue[200]!),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
                     children: [
-                      Icon(Icons.straighten, color: Colors.blue[700], size: 32),
-                      const SizedBox(width: 16),
-                      Column(
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          Icon(Icons.straighten, color: Colors.blue[700], size: 24),
+                          const SizedBox(width: 12),
                           Text(
                             '${distance.toStringAsFixed(0)} km',
                             style: TextStyle(
-                              fontSize: 36,
+                              fontSize: 32,
                               fontWeight: FontWeight.bold,
                               color: Colors.blue[900],
                             ),
                           ),
-                          Text(
-                            'Distance between last 2 valid ITVs',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.blue[700],
-                            ),
-                          ),
                         ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Between last 2 valid ITVs',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.blue[700],
+                        ),
                       ),
                     ],
                   ),
                 )
               else
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.orange[50],
                     borderRadius: BorderRadius.circular(8),
@@ -773,14 +844,14 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                       Icon(
                         Icons.info_outline,
                         color: Colors.orange[700],
-                        size: 20,
+                        size: 18,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Need at least 2 valid ITV records to calculate distance',
+                          'Need ≥2 valid ITV records',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             color: Colors.orange[900],
                           ),
                         ),
@@ -789,90 +860,78 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                   ),
                 ),
 
+              const SizedBox(height: 12),
+
+              // Compact summary
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Column(
+                          children: [
+                            Text(
+                              '${validRows.length}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
+                            ),
+                            Text(
+                              'Valid',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          width: 1,
+                          height: 30,
+                          color: Colors.grey[300],
+                        ),
+                        Column(
+                          children: [
+                            Text(
+                              '${excludedReasons.length}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.red,
+                              ),
+                            ),
+                            Text(
+                              'Excluded',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
               const SizedBox(height: 16),
 
-              // Valid rows summary
-              if (validRows.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[50],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.check_circle, color: Colors.green, size: 16),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Valid ITV Records: ${validRows.length}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (validRows.length >= 2) ...[
-                        const SizedBox(height: 12),
-                        ...validRows.take(2).map((row) => Padding(
-                          padding: const EdgeInsets.only(left: 24, top: 4),
-                          child: Text(
-                            '${row['fecha_itv']} - ${row['kilometros']} km',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[700],
-                              fontFamily: 'Courier',
-                            ),
-                          ),
-                        )),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-
-              if (excludedReasons.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red[50],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.cancel, color: Colors.red[700], size: 16),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Excluded Records: ${excludedReasons.length}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: Colors.red[900],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 20),
-
-              // Click to view details
+              // Click hint - compact
               Center(
                 child: Text(
-                  'Click to view detailed filtering logic',
+                  'Click for details',
                   style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey[600],
+                    fontSize: 12,
+                    color: Colors.grey[500],
                     fontStyle: FontStyle.italic,
                   ),
                 ),
