@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:grecert_cae_processor/providers/document_provider.dart';
+import 'package:grecert_cae_processor/services/document_ai_service.dart';
+import 'package:flutter/foundation.dart';
 
 class ResultsTableScreen extends StatefulWidget {
   const ResultsTableScreen({super.key});
@@ -10,161 +10,277 @@ class ResultsTableScreen extends StatefulWidget {
 }
 
 class _ResultsTableScreenState extends State<ResultsTableScreen> {
+  bool _isLoading = true;
+  String? _errorMessage;
+  Map<String, dynamic> _data = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDataFromDatabase();
+  }
+
+  Future<void> _loadDataFromDatabase() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      if (kDebugMode) {
+        debugPrint('🔍 Loading data from database...');
+      }
+
+      final result = await DocumentAIService.queryLatestDocument();
+
+      if (result['success'] == true) {
+        final dbData = result['data'] as Map<String, dynamic>;
+        final extractedData = dbData['extracted_data'] as Map<String, dynamic>;
+
+        setState(() {
+          _data = extractedData;
+          _isLoading = false;
+        });
+
+        if (kDebugMode) {
+          debugPrint('✅ Data loaded successfully');
+          debugPrint('   Fields: ${extractedData.keys.length}');
+        }
+      } else {
+        throw Exception(result['error'] ?? 'Failed to load data');
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+
+      if (kDebugMode) {
+        debugPrint('❌ Error loading data: $e');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Extracted Data - DGT Transport Certificate'),
         backgroundColor: Colors.blue[700],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadDataFromDatabase,
+            tooltip: 'Reload data',
+          ),
+        ],
       ),
-      body: Consumer<DocumentProvider>(
-        builder: (context, provider, child) {
-          final data = provider.currentDocument?.extractedData ?? {};
-
-          if (data.isEmpty) {
-            return Center(
+      body: _isLoading
+          ? const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.info_outline, size: 64, color: Colors.grey[400]),
-                  const SizedBox(height: 16),
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
                   Text(
-                    'No extracted data available',
-                    style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                    'Loading data from database...',
+                    style: TextStyle(fontSize: 16),
                   ),
                 ],
               ),
-            );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Core Identification Fields
-                _buildSection(
-                  '🔵 Core Identification Fields',
-                  Colors.blue,
-                  [
-                    _buildDataRow('Matrícula', data['matricula']),
-                    _buildDataRow('Marca', data['marca']),
-                    _buildDataRow('Modelo', data['modelo']),
-                    _buildDataRow('Bastidor', data['bastidor']),
-                    _buildDataRow('Tipo Vehículo', data['tipo_vehiculo']),
-                    _buildDataRow('Servicio', data['servicio']),
-                    _buildDataRow('Renting', data['renting']),
-                    _buildDataRow('Etiqueta Medioambiental', data['etiqueta_medioambiental']),
-                    _buildDataRow('Fecha Matriculación', data['fecha_matriculacion']),
-                    _buildDataRow('Fecha Primera Matriculación', data['fecha_primera_matriculacion']),
-                    _buildDataRow('Domicilio Vehículo', data['domicilio_vehiculo']),
-                  ],
-                ),
-
-                const SizedBox(height: 32),
-
-                // Titularity (Ownership)
-                _buildSection(
-                  '🟦 Titularity (Ownership)',
-                  Colors.lightBlue,
-                  [
-                    _buildDataRow('Titular Actual', data['titular_actual']),
-                    _buildDataRow('Titular Cotitulares', data['titular_cotitulares']),
-                    if (data['historial_titulares'] != null)
-                      _buildArrayTable(
-                        'Historial Titulares',
-                        data['historial_titulares'],
-                        ['fecha_inicio', 'fecha_fin', 'tipo'],
+            )
+          : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red[300],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error Loading Data',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          onPressed: _loadDataFromDatabase,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _data.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.info_outline,
+                              size: 64, color: Colors.grey[400]),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No extracted data available',
+                            style: TextStyle(
+                                fontSize: 18, color: Colors.grey[600]),
+                          ),
+                        ],
                       ),
-                  ],
+                    )
+                  : _buildDataTable(),
+    );
+  }
+
+  Widget _buildDataTable() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Core Identification Fields
+          _buildSection(
+            '🔵 Core Identification Fields',
+            Colors.blue,
+            [
+              _buildDataRow('Matrícula', _data['matricula']),
+              _buildDataRow('Marca', _data['marca']),
+              _buildDataRow('Modelo', _data['modelo']),
+              _buildDataRow('Bastidor', _data['bastidor']),
+              _buildDataRow('Tipo Vehículo', _data['tipo_vehiculo']),
+              _buildDataRow('Servicio', _data['servicio']),
+              _buildDataRow('Renting', _data['renting']),
+              _buildDataRow(
+                  'Etiqueta Medioambiental', _data['etiqueta_medioambiental']),
+              _buildDataRow('Fecha Matriculación', _data['fecha_matriculacion']),
+              _buildDataRow('Fecha Primera Matriculación',
+                  _data['fecha_primera_matriculacion']),
+              _buildDataRow('Domicilio Vehículo', _data['domicilio_vehiculo']),
+            ],
+          ),
+
+          const SizedBox(height: 32),
+
+          // Titularity (Ownership)
+          _buildSection(
+            '🟦 Titularity (Ownership)',
+            Colors.lightBlue,
+            [
+              _buildDataRow('Titular Actual', _data['titular_actual']),
+              _buildDataRow(
+                  'Titular Cotitulares', _data['titular_cotitulares']),
+              if (_data['historial_titulares'] != null)
+                _buildArrayTable(
+                  'Historial Titulares',
+                  _data['historial_titulares'],
+                  ['fecha_inicio', 'fecha_fin', 'tipo'],
                 ),
+            ],
+          ),
 
-                const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-                // ITV Inspection Records
-                _buildSection(
-                  '🟨 ITV Inspection Records',
-                  Colors.amber,
+          // ITV Inspection Records
+          _buildSection(
+            '🟨 ITV Inspection Records',
+            Colors.amber,
+            [
+              if (_data['historial_itv'] != null)
+                _buildArrayTable(
+                  'Historial ITV',
+                  _data['historial_itv'],
                   [
-                    if (data['historial_itv'] != null)
-                      _buildArrayTable(
-                        'Historial ITV',
-                        data['historial_itv'],
-                        ['fecha_itv', 'fecha_caducidad', 'estacion', 'resultado', 'kilometros', 'defectos', 'gravedad'],
-                      ),
+                    'fecha_itv',
+                    'fecha_caducidad',
+                    'estacion',
+                    'resultado',
+                    'kilometros',
+                    'defectos',
+                    'gravedad'
                   ],
                 ),
+            ],
+          ),
 
-                const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-                // Odometer History
-                _buildSection(
-                  '🟥 Odometer History',
-                  Colors.red,
-                  [
-                    if (data['historial_cuentakilometros'] != null)
-                      _buildArrayTable(
-                        'Historial Cuentakilómetros',
-                        data['historial_cuentakilometros'],
-                        ['fecha_lectura', 'lectura_km', 'responsable_lectura'],
-                      ),
-                  ],
+          // Odometer History
+          _buildSection(
+            '🟥 Odometer History',
+            Colors.red,
+            [
+              if (_data['historial_cuentakilometros'] != null)
+                _buildArrayTable(
+                  'Historial Cuentakilómetros',
+                  _data['historial_cuentakilometros'],
+                  ['fecha_lectura', 'lectura_km', 'responsable_lectura'],
                 ),
+            ],
+          ),
 
-                const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-                // Technical and Environmental Information
-                _buildSection(
-                  '🟧 Technical and Environmental Information',
-                  Colors.orange,
-                  [
-                    _buildDataRow('Cilindrada', data['cilindrada']),
-                    _buildDataRow('Combustible', data['combustible']),
-                    _buildDataRow('Nivel Emisiones', data['nivel_emisiones']),
-                    _buildDataRow('Tipo Alimentación', data['tipo_alimentacion']),
-                    _buildDataRow('Consumo Wh/km', data['consumo_wh_km']),
-                    _buildDataRow('Autonomía km', data['autonomia_km']),
-                    _buildDataRow('Categoría Vehículo Eléctrico', data['categoria_vehiculo_electrico']),
-                  ],
-                ),
+          // Technical and Environmental Information
+          _buildSection(
+            '🟧 Technical and Environmental Information',
+            Colors.orange,
+            [
+              _buildDataRow('Cilindrada', _data['cilindrada']),
+              _buildDataRow('Combustible', _data['combustible']),
+              _buildDataRow('Nivel Emisiones', _data['nivel_emisiones']),
+              _buildDataRow('Tipo Alimentación', _data['tipo_alimentacion']),
+              _buildDataRow('Consumo Wh/km', _data['consumo_wh_km']),
+              _buildDataRow('Autonomía km', _data['autonomia_km']),
+              _buildDataRow('Categoría Vehículo Eléctrico',
+                  _data['categoria_vehiculo_electrico']),
+            ],
+          ),
 
-                const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-                // Report Metadata
-                _buildSection(
-                  '🟪 Report Metadata',
-                  Colors.purple,
-                  [
-                    _buildDataRow('Fecha Informe', data['fecha_informe']),
-                    _buildDataRow('Solicitante', data['solicitante']),
-                    _buildDataRow('Tasa', data['tasa']),
-                    _buildDataRow('Código Seguro Verificación', data['codigo_seguro_verificacion']),
-                    _buildDataRow('Canal', data['canal']),
-                    _buildDataRow('NIF Interesado', data['nif_interesado']),
-                  ],
-                ),
+          // Report Metadata
+          _buildSection(
+            '🟪 Report Metadata',
+            Colors.purple,
+            [
+              _buildDataRow('Fecha Informe', _data['fecha_informe']),
+              _buildDataRow('Solicitante', _data['solicitante']),
+              _buildDataRow('Tasa', _data['tasa']),
+              _buildDataRow('Código Seguro Verificación',
+                  _data['codigo_seguro_verificacion']),
+              _buildDataRow('Canal', _data['canal']),
+              _buildDataRow('NIF Interesado', _data['nif_interesado']),
+            ],
+          ),
 
-                const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-                // Optional Internal Columns
-                _buildSection(
-                  '🟫 Optional Internal Columns',
-                  Colors.brown,
-                  [
-                    _buildDataRow('Comentarios', data['comentarios']),
-                    _buildDataRow('Bajas', data['bajas']),
-                    _buildDataRow('Hash PDF', data['hash_pdf']),
-                    _buildDataRow('Fuente PDF', data['fuente_pdf']),
-                    _buildDataRow('Parsed At', data['parsed_at']),
-                    _buildDataRow('Batch ID', data['batch_id']),
-                  ],
-                ),
+          // Optional Internal Columns
+          _buildSection(
+            '🟫 Optional Internal Columns',
+            Colors.brown,
+            [
+              _buildDataRow('Comentarios', _data['comentarios']),
+              _buildDataRow('Bajas', _data['bajas']),
+              _buildDataRow('Hash PDF', _data['hash_pdf']),
+              _buildDataRow('Fuente PDF', _data['fuente_pdf']),
+              _buildDataRow('Parsed At', _data['parsed_at']),
+              _buildDataRow('Batch ID', _data['batch_id']),
+            ],
+          ),
 
-                const SizedBox(height: 40),
-              ],
-            ),
-          );
-        },
+          const SizedBox(height: 40),
+        ],
       ),
     );
   }

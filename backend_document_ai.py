@@ -163,6 +163,91 @@ def health():
     """Health check endpoint"""
     return jsonify({"status": "healthy", "service": "Document AI Backend"})
 
+@app.route('/query_latest', methods=['GET'])
+def query_latest():
+    """
+    Query the latest processed document from raw_transport_tra020 table
+    
+    Optional query params:
+    - certificate_id: Specific certificate ID to query
+    
+    Returns:
+    {
+        "success": true,
+        "data": {
+            "id": "uuid",
+            "matricula": "...",
+            "file_name": "...",
+            "extracted_data": { ... all fields ... },
+            "created_at": "..."
+        }
+    }
+    """
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        cursor = conn.cursor()
+        cursor.execute("SET search_path TO raw;")
+        
+        # Check if certificate_id is provided
+        certificate_id = request.args.get('certificate_id')
+        
+        if certificate_id:
+            # Query specific certificate
+            cursor.execute("""
+                SELECT id, matricula, file_name, data, created_at 
+                FROM raw_transport_tra020 
+                WHERE id = %s
+            """, (certificate_id,))
+        else:
+            # Query latest certificate
+            cursor.execute("""
+                SELECT id, matricula, file_name, data, created_at 
+                FROM raw_transport_tra020 
+                ORDER BY created_at DESC 
+                LIMIT 1
+            """)
+        
+        result = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if not result:
+            return jsonify({
+                "success": False,
+                "error": "No records found"
+            }), 404
+        
+        # Parse result
+        id_val, matricula, file_name, data_json, created_at = result
+        
+        # Extract fields from data JSON
+        data = data_json if isinstance(data_json, dict) else json.loads(data_json)
+        extracted_data = data.get('extracted_data', {})
+        
+        return jsonify({
+            "success": True,
+            "data": {
+                "id": id_val,
+                "matricula": matricula,
+                "file_name": file_name,
+                "extracted_data": extracted_data,
+                "created_at": created_at.isoformat() if hasattr(created_at, 'isoformat') else str(created_at)
+            }
+        })
+        
+    except Exception as e:
+        error_msg = str(e)
+        stack_trace = traceback.format_exc()
+        
+        print(f"❌ Error querying database: {error_msg}")
+        print(stack_trace)
+        
+        return jsonify({
+            "success": False,
+            "error": error_msg,
+            "details": stack_trace
+        }), 500
+
 @app.route('/process', methods=['POST'])
 def process_document():
     """
