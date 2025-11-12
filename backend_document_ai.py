@@ -22,7 +22,7 @@ CORS(app)  # Enable CORS for Flutter web
 DB_CONFIG = {
     'host': 'x7un87aw1e.lkb3b7qxlu.tsdb.cloud.timescale.com',
     'port': 38596,
-    'database': 'postgres',
+    'database': 'tsdb',  # CORRECT DATABASE with 'raw' schema
     'user': 'tsdbadmin',
     'password': 'REDACTED_DB_CRED'
 }
@@ -66,12 +66,12 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
         conn = psycopg2.connect(**DB_CONFIG)
         cursor = conn.cursor()
         
-        # Save raw JSON response to tsdbadmin.raw_transport_tra020
+        # Save raw JSON response to raw.raw_transport_tra020
         if raw_response:
-            cursor.execute("SET search_path TO tsdbadmin;")
+            cursor.execute("SET search_path TO raw;")
             cursor.execute("""
                 INSERT INTO raw_transport_tra020 (
-                    id, filename, raw_response, processing_time_ms, status
+                    id, file_name, raw_response, processing_time_ms, status
                 ) VALUES (%s, %s, %s, %s, %s)
             """, (
                 certificate_id, filename, 
@@ -79,8 +79,8 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
                 processing_time_ms, 'completed'
             ))
         
-        # Set search path to tsdbadmin schema
-        cursor.execute("SET search_path TO tsdbadmin;")
+        # Set search path to raw schema for other tables too
+        cursor.execute("SET search_path TO raw;")
         
         # Insert into certificates table
         cursor.execute("""
