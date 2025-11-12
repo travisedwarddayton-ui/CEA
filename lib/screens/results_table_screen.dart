@@ -967,10 +967,36 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
       }
     }
 
-    // Sort by fecha_itv ascending (simplified - assumes DD/MM/YYYY format)
+    // Sort by fecha_itv ascending - parse dates properly (DD/MM/YYYY format)
     allRows.sort((a, b) {
       final dateA = a['fecha_itv']?.toString() ?? '';
       final dateB = b['fecha_itv']?.toString() ?? '';
+      
+      // Parse DD/MM/YYYY to comparable format
+      DateTime? parseDate(String dateStr) {
+        try {
+          final parts = dateStr.split('/');
+          if (parts.length == 3) {
+            return DateTime(
+              int.parse(parts[2]), // year
+              int.parse(parts[1]), // month
+              int.parse(parts[0]), // day
+            );
+          }
+        } catch (e) {
+          // Ignore parse errors
+        }
+        return null;
+      }
+      
+      final parsedA = parseDate(dateA);
+      final parsedB = parseDate(dateB);
+      
+      if (parsedA != null && parsedB != null) {
+        return parsedA.compareTo(parsedB);
+      }
+      
+      // Fallback to string comparison if parsing fails
       return dateA.compareTo(dateB);
     });
 
