@@ -170,6 +170,7 @@ def query_latest():
     
     Optional query params:
     - certificate_id: Specific certificate ID to query
+    - matricula: Query by specific matricula
     
     Returns:
     {
@@ -188,26 +189,49 @@ def query_latest():
         cursor = conn.cursor()
         cursor.execute("SET search_path TO raw;")
         
-        # Check if certificate_id is provided
+        # Check if certificate_id or matricula is provided
         certificate_id = request.args.get('certificate_id')
+        matricula_param = request.args.get('matricula')
         
         if certificate_id:
-            # Query specific certificate
+            # Query specific certificate by ID
             cursor.execute("""
                 SELECT id, matricula, file_name, data, created_at 
                 FROM raw_transport_tra020 
                 WHERE id = %s
             """, (certificate_id,))
-        else:
-            # Query latest certificate
+        elif matricula_param:
+            # Query by matricula (check nested JSON field)
             cursor.execute("""
                 SELECT id, matricula, file_name, data, created_at 
                 FROM raw_transport_tra020 
+                WHERE data->'extracted_data'->>'matricula' = %s
+                ORDER BY created_at DESC
+                LIMIT 1
+            """, (matricula_param,))
+        else:
+            # Query latest certificate WITH STRUCTURED DATA
+            # Check nested JSON: data->'extracted_data'->>'matricula' is not null/empty
+            cursor.execute("""
+                SELECT id, matricula, file_name, data, created_at 
+                FROM raw_transport_tra020 
+                WHERE data->'extracted_data'->>'matricula' IS NOT NULL
+                  AND data->'extracted_data'->>'matricula' != ''
                 ORDER BY created_at DESC 
                 LIMIT 1
             """)
-        
-        result = cursor.fetchone()
+            
+            result = cursor.fetchone()
+            
+            # If no structured data found, fall back to latest
+            if not result:
+                cursor.execute("""
+                    SELECT id, matricula, file_name, data, created_at 
+                    FROM raw_transport_tra020 
+                    ORDER BY created_at DESC 
+                    LIMIT 1
+                """)
+                result = cursor.fetchone()
         cursor.close()
         conn.close()
         
