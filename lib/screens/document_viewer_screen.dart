@@ -42,8 +42,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       provider.setProcessing(true);
       provider.updateDocumentStatus(CAEDocumentStatus.processing);
 
+      // Get filename from current document
+      final filename = provider.currentDocument?.fileName ?? 'unknown.pdf';
+
       // Process with Google Document AI
-      final result = await DocumentAIService.processDocument(widget.pdfBytes);
+      final result = await DocumentAIService.processDocument(widget.pdfBytes, filename: filename);
 
       if (result['success'] == true) {
         final entities = (result['entities'] as List)
