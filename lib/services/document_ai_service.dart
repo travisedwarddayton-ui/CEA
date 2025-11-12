@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 
 class DocumentAIService {
-  // Backend proxy URL (public sandbox URL)
+  // Backend proxy URL (public sandbox URL) - UPDATED
   static const String backendUrl = 'https://5001-ij1em8amf8n3cthxneiy2-5634da27.sandbox.novita.ai/process';
 
   static Future<Map<String, dynamic>> processDocument(Uint8List pdfBytes) async {
