@@ -156,17 +156,19 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
             builder: (context, constraints) {
               // Use grid layout for screens wider than 900px
               if (constraints.maxWidth > 900) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _buildEligibilityCard(eligibility),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildITVDistanceCard(),
-                    ),
-                  ],
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildEligibilityCard(eligibility),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildITVDistanceCard(),
+                      ),
+                    ],
+                  ),
                 );
               } else {
                 // Stack vertically on smaller screens
@@ -362,38 +364,57 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
                 ),
               ),
               
-              // Warnings if any - compact
-              if (warnings.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                ...warnings.map((warning) => Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.orange[50],
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.orange[200]!),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.warning_amber,
-                        color: Colors.orange[700],
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          warning,
+              const SizedBox(height: 12),
+              
+              // Status summary - matching ITV card layout
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Column(
+                      children: [
+                        Icon(
+                          isEligible ? Icons.check_circle : Icons.cancel,
+                          size: 24,
+                          color: isEligible ? Colors.green : Colors.red,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Status',
                           style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.orange[900],
+                            fontSize: 11,
+                            color: Colors.grey[600],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                )),
-              ],
+                      ],
+                    ),
+                    Column(
+                      children: [
+                        Text(
+                          warnings.isNotEmpty ? '${warnings.length}' : '0',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: warnings.isNotEmpty ? Colors.orange : Colors.green,
+                          ),
+                        ),
+                        Text(
+                          'Warnings',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
               
               const SizedBox(height: 16),
               
@@ -803,68 +824,63 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
 
               const SizedBox(height: 16),
 
-              // Distance display or warning - compact
-              if (hasValidData && distance != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Colors.blue[50]!, Colors.blue[100]!],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.blue[200]!),
+              // Distance display or warning - compact, consistent height
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: hasValidData ? Colors.blue[50] : Colors.orange[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: hasValidData ? Colors.blue[200]! : Colors.orange[200]!,
                   ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.straighten, color: Colors.blue[700], size: 24),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${distance.toStringAsFixed(0)} km',
-                            style: TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.blue[900],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Between last 2 valid ITVs',
-                        style: TextStyle(
-                          fontSize: 11,
+                ),
+                child: hasValidData && distance != null
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.straighten,
                           color: Colors.blue[700],
+                          size: 18,
                         ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.orange[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange[200]!),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        color: Colors.orange[700],
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Need ≥2 valid ITV records',
-                          style: TextStyle(
-                            fontSize: 13,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${distance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} km',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blue[900],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Between last 2 valid ITVs',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.blue[700],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: Colors.orange[700],
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Need ≥2 valid ITV records',
+                            style: TextStyle(
+                              fontSize: 13,
                             color: Colors.orange[900],
                           ),
                         ),
