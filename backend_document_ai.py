@@ -8,6 +8,7 @@ from flask_cors import CORS
 import base64
 import json
 from google.cloud import documentai_v1 as documentai
+from google.cloud import storage
 from google.oauth2 import service_account
 import traceback
 import psycopg2
@@ -26,7 +27,40 @@ DB_CONFIG = {
     'password': 'bgmzbsijh0kgstuf'
 }
 
-def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms, raw_response=None):
+def upload_to_gcs(certificate_id, pdf_content, original_filename):
+    """Upload PDF to Google Cloud Storage bucket"""
+    try:
+        bucket = storage_client.bucket(GCS_BUCKET_NAME)
+        
+        # Create filename: pdfs/{uuid}.pdf
+        gcs_filename = f"{GCS_FOLDER_PATH}{certificate_id}.pdf"
+        blob = bucket.blob(gcs_filename)
+        
+        # Set metadata
+        blob.metadata = {
+            'original_filename': original_filename,
+            'uploaded_at': datetime.now().isoformat(),
+            'certificate_id': certificate_id
+        }
+        
+        # Upload PDF
+        blob.upload_from_string(
+            pdf_content,
+            content_type='application/pdf'
+        )
+        
+        # Generate GCS URI
+        gcs_uri = f"gs://{GCS_BUCKET_NAME}/{gcs_filename}"
+        
+        print(f"✅ Uploaded to GCS: {gcs_uri}")
+        return gcs_uri
+        
+    except Exception as e:
+        print(f"❌ GCS upload error: {e}")
+        traceback.print_exc()
+        return None
+
+def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms, raw_response=None, gcs_uri=None):
     """Save processed certificate to PostgreSQL database"""
     try:
         conn = psycopg2.connect(**DB_CONFIG)
@@ -51,7 +85,7 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
         # Insert into certificates table
         cursor.execute("""
             INSERT INTO certificates (
-                id, file_name, file_size, status,
+                id, file_name, file_size, file_path, status,
                 certificate_number, issue_date, valid_until,
                 building_address, building_type, energy_class,
                 energy_rating, energy_rating_unit,
@@ -60,10 +94,10 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
                 total_pages, processing_time_ms,
                 processed_at
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
         """, (
-            certificate_id, filename, file_size, 'completed',
+            certificate_id, filename, file_size, gcs_uri, 'completed',
             extracted_data.get('certificate_number'),
             extracted_data.get('issue_date'),
             extracted_data.get('valid_until'),
@@ -111,16 +145,24 @@ LOCATION = "eu"  # Processor deployed in EU region
 PROCESSOR_ID = "4350304ff82aa3f9"  # Existing transport_tra020 processor
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
-# Initialize Document AI client with EU endpoint
+# Google Cloud Storage configuration
+GCS_BUCKET_NAME = "grecert-spain"
+GCS_FOLDER_PATH = "pdfs/"
+
+# Initialize credentials
 credentials = service_account.Credentials.from_service_account_file(
     SERVICE_ACCOUNT_FILE
 )
-# Use EU endpoint
+
+# Initialize Document AI client with EU endpoint
 client_options = {"api_endpoint": "eu-documentai.googleapis.com"}
 client = documentai.DocumentProcessorServiceClient(
     credentials=credentials,
     client_options=client_options
 )
+
+# Initialize GCS client
+storage_client = storage.Client(credentials=credentials, project=PROJECT_ID)
 
 # Processor name
 processor_name = client.processor_path(PROJECT_ID, LOCATION, PROCESSOR_ID)
@@ -235,6 +277,10 @@ def process_document():
         certificate_id = str(uuid.uuid4())
         filename = data.get('filename', 'unknown.pdf')
         
+        # Upload PDF to GCS
+        print("📤 Uploading PDF to GCS bucket...")
+        gcs_uri = upload_to_gcs(certificate_id, pdf_content, filename)
+        
         # Prepare raw response for storage
         raw_response = {
             'text': document.text,
@@ -249,7 +295,8 @@ def process_document():
                 for e in document.entities
             ],
             'extracted_data': extracted_data,
-            'entities_with_boxes': entities_list
+            'entities_with_boxes': entities_list,
+            'gcs_uri': gcs_uri
         }
         
         # Save to database
@@ -261,7 +308,8 @@ def process_document():
             entities=entities_list,
             total_pages=len(document.pages),
             processing_time_ms=0,  # TODO: track actual processing time
-            raw_response=raw_response
+            raw_response=raw_response,
+            gcs_uri=gcs_uri
         )
         
         return jsonify({
@@ -271,6 +319,8 @@ def process_document():
             "entities": entities_list,
             "total_pages": len(document.pages),
             "database_saved": db_saved,
+            "gcs_uploaded": gcs_uri is not None,
+            "gcs_uri": gcs_uri,
             "text": document.text[:500] if document.text else ""  # First 500 chars
         })
         
@@ -293,6 +343,8 @@ if __name__ == '__main__':
     print("=" * 80)
     print(f"📍 Processor: projects/{PROJECT_ID}/locations/{LOCATION}/processors/{PROCESSOR_ID}")
     print(f"🔑 Service Account: {SERVICE_ACCOUNT_FILE}")
+    print(f"🪣 GCS Bucket: gs://{GCS_BUCKET_NAME}/{GCS_FOLDER_PATH}")
+    print(f"💾 Database: {DB_CONFIG['host']}:{DB_CONFIG['port']}/{DB_CONFIG['database']}")
     print()
     print("🌐 Starting Flask server on port 5001...")
     print("   Health check: http://localhost:5001/health")
