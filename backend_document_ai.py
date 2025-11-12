@@ -10,6 +10,7 @@ import json
 from google.cloud import documentai_v1 as documentai
 from google.cloud import storage
 from google.oauth2 import service_account
+from google.protobuf.json_format import MessageToDict
 import traceback
 import psycopg2
 import uuid
@@ -271,22 +272,25 @@ def process_document():
         print("📤 Uploading PDF to GCS bucket...")
         gcs_uri = upload_to_gcs(certificate_id, pdf_content, filename)
         
-        # Prepare raw response for storage
+        # Prepare COMPLETE raw response for storage
+        # Convert Document AI protobuf to JSON (FULL API RESPONSE)
+        # Convert the entire Document AI response to dictionary
+        full_api_response = MessageToDict(result._pb)
+        
+        # Enhance with additional metadata
         raw_response = {
-            'text': document.text,
-            'pages': len(document.pages),
-            'entities': [
-                {
-                    'type': e.type_,
-                    'mention_text': e.mention_text,
-                    'confidence': float(e.confidence),
-                    'normalized_value': e.normalized_value.text if e.normalized_value else None
-                }
-                for e in document.entities
-            ],
+            'document_ai_response': full_api_response,  # COMPLETE API RESPONSE
+            'processing_metadata': {
+                'certificate_id': certificate_id,
+                'filename': filename,
+                'file_size': len(pdf_content),
+                'total_pages': len(document.pages),
+                'total_entities': len(document.entities),
+                'gcs_uri': gcs_uri,
+                'processed_at': datetime.now().isoformat()
+            },
             'extracted_data': extracted_data,
-            'entities_with_boxes': entities_list,
-            'gcs_uri': gcs_uri
+            'entities_with_boxes': entities_list
         }
         
         # Save to database
