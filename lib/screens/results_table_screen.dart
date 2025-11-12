@@ -45,6 +45,8 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
         if (kDebugMode) {
           debugPrint('✅ Data loaded successfully');
           debugPrint('   Fields: ${extractedData.keys.length}');
+          debugPrint('   Available keys: ${extractedData.keys.toList()}');
+          debugPrint('   Sample data: ${extractedData.entries.take(5).map((e) => '${e.key}: ${e.value}').join(', ')}');
         }
       } else {
         throw Exception(result['error'] ?? 'Failed to load data');
@@ -143,11 +145,88 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
   }
 
   Widget _buildDataTable() {
+    // Check if we have detailed extraction data
+    final hasDetailedData = _data.keys.any((key) => 
+      key != 'generic_entities' && _data[key] != null && _data[key].toString().isNotEmpty
+    );
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Debug info card
+          if (kDebugMode)
+            Card(
+              color: Colors.grey[100],
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '🔍 Debug Info',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Available fields: ${_data.keys.length}'),
+                    Text('Keys: ${_data.keys.join(', ')}'),
+                    const SizedBox(height: 8),
+                    Text(
+                      hasDetailedData 
+                        ? '✅ Detailed extraction data available' 
+                        : '⚠️ No detailed extraction - only generic_entities found',
+                      style: TextStyle(
+                        color: hasDetailedData ? Colors.green : Colors.orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          
+          if (!hasDetailedData)
+            Card(
+              color: Colors.orange[50],
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Row(
+                  children: [
+                    Icon(Icons.warning_amber, color: Colors.orange[700], size: 40),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'No Structured Data Available',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Colors.orange[900],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'The Document AI processor did not extract detailed fields from this document. '
+                            'This may be because:\n'
+                            '• The document format is not recognized\n'
+                            '• The processor schema is not configured\n'
+                            '• The document was processed before schema setup\n\n'
+                            'Please re-upload the document to extract structured data.',
+                            style: TextStyle(color: Colors.orange[800]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          
+          const SizedBox(height: 24),
+          
           // Core Identification Fields
           _buildSection(
             '🔵 Core Identification Fields',
@@ -320,7 +399,9 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
   }
 
   Widget _buildDataRow(String label, dynamic value) {
-    if (value == null) return const SizedBox.shrink();
+    // Always show the row, even if value is null
+    final displayValue = value?.toString() ?? 'N/A';
+    final textColor = value == null ? Colors.grey[400] : Colors.grey[800];
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -339,10 +420,11 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
           ),
           Expanded(
             child: Text(
-              value.toString(),
+              displayValue,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[800],
+                color: textColor,
+                fontStyle: value == null ? FontStyle.italic : FontStyle.normal,
               ),
             ),
           ),
