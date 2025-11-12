@@ -5,6 +5,7 @@ import 'package:grecert_cae_processor/providers/document_provider.dart';
 import 'package:grecert_cae_processor/services/document_ai_service.dart';
 import 'package:grecert_cae_processor/widgets/pdf_viewer.dart';
 import 'package:grecert_cae_processor/models/cae_document.dart';
+import 'package:grecert_cae_processor/screens/results_table_screen.dart';
 
 class DocumentViewerScreen extends StatefulWidget {
   final Uint8List pdfBytes;
@@ -108,6 +109,32 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
             ),
         ],
       ),
+      floatingActionButton: Consumer<DocumentProvider>(
+        builder: (context, provider, child) {
+          // Only show Next button if document is successfully processed
+          final isCompleted = provider.currentDocument?.status == CAEDocumentStatus.completed;
+          
+          if (!isCompleted || _isProcessing) {
+            return const SizedBox.shrink();
+          }
+          
+          return FloatingActionButton.extended(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ResultsTableScreen(),
+                ),
+              );
+            },
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('Next'),
+          );
+        },
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Consumer<DocumentProvider>(
         builder: (context, provider, child) {
           if (_errorMessage != null) {
