@@ -49,13 +49,17 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       final result = await DocumentAIService.processDocument(widget.pdfBytes, filename: filename);
 
       if (result['success'] == true) {
-        final entities = (result['entities'] as List)
+        // Use all_boxes if available (includes all tokens, lines, paragraphs)
+        // Otherwise fall back to entities only
+        final boxesData = result['all_boxes'] as List? ?? result['entities'] as List;
+        
+        final boxes = boxesData
             .map((e) => EntityBox.fromJson(e as Map<String, dynamic>))
             .toList();
 
         provider.setExtractedData(
           result['data'] as Map<String, dynamic>,
-          entities,
+          boxes,
         );
 
         setState(() {

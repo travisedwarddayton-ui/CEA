@@ -221,8 +221,9 @@ def process_document():
         # Extract structured data
         extracted_data = {}
         entities_list = []
+        all_bounding_boxes = []  # ALL bounding boxes from document
         
-        # Parse entities
+        # Parse entities (high-level extracted fields)
         for entity in document.entities:
             entity_type = entity.type_
             entity_text = entity.mention_text
@@ -254,11 +255,88 @@ def process_document():
                             "y2": float(y2),
                             "text": entity_text,
                             "confidence": float(confidence),
-                            "type": entity_type
+                            "type": entity_type,
+                            "category": "entity"
                         })
         
-        print(f"📊 Extracted {len(extracted_data)} fields")
-        print(f"📍 Generated {len(entities_list)} bounding boxes")
+        # Extract ALL bounding boxes from document elements (tokens, lines, paragraphs)
+        print("🔍 Extracting all bounding boxes from document...")
+        for page_idx, page in enumerate(document.pages):
+            page_number = page_idx + 1
+            
+            # Extract token (word) bounding boxes
+            for token in page.tokens:
+                if token.layout and token.layout.bounding_poly and token.layout.bounding_poly.normalized_vertices:
+                    vertices = token.layout.bounding_poly.normalized_vertices
+                    if len(vertices) >= 2:
+                        # Get text from document using text_anchor
+                        text = ""
+                        if token.layout.text_anchor and token.layout.text_anchor.text_segments:
+                            start = token.layout.text_anchor.text_segments[0].start_index
+                            end = token.layout.text_anchor.text_segments[0].end_index
+                            text = document.text[start:end] if start < len(document.text) else ""
+                        
+                        all_bounding_boxes.append({
+                            "page": page_number,
+                            "x1": float(vertices[0].x),
+                            "y1": float(vertices[0].y),
+                            "x2": float(vertices[2].x if len(vertices) > 2 else vertices[1].x),
+                            "y2": float(vertices[2].y if len(vertices) > 2 else vertices[1].y),
+                            "text": text,
+                            "confidence": float(token.layout.confidence) if token.layout.confidence else 0.9,
+                            "type": "token",
+                            "category": "word"
+                        })
+            
+            # Extract line bounding boxes
+            for line in page.lines:
+                if line.layout and line.layout.bounding_poly and line.layout.bounding_poly.normalized_vertices:
+                    vertices = line.layout.bounding_poly.normalized_vertices
+                    if len(vertices) >= 2:
+                        text = ""
+                        if line.layout.text_anchor and line.layout.text_anchor.text_segments:
+                            start = line.layout.text_anchor.text_segments[0].start_index
+                            end = line.layout.text_anchor.text_segments[0].end_index
+                            text = document.text[start:end] if start < len(document.text) else ""
+                        
+                        all_bounding_boxes.append({
+                            "page": page_number,
+                            "x1": float(vertices[0].x),
+                            "y1": float(vertices[0].y),
+                            "x2": float(vertices[2].x if len(vertices) > 2 else vertices[1].x),
+                            "y2": float(vertices[2].y if len(vertices) > 2 else vertices[1].y),
+                            "text": text,
+                            "confidence": float(line.layout.confidence) if line.layout.confidence else 0.95,
+                            "type": "line",
+                            "category": "line"
+                        })
+            
+            # Extract paragraph bounding boxes
+            for paragraph in page.paragraphs:
+                if paragraph.layout and paragraph.layout.bounding_poly and paragraph.layout.bounding_poly.normalized_vertices:
+                    vertices = paragraph.layout.bounding_poly.normalized_vertices
+                    if len(vertices) >= 2:
+                        text = ""
+                        if paragraph.layout.text_anchor and paragraph.layout.text_anchor.text_segments:
+                            start = paragraph.layout.text_anchor.text_segments[0].start_index
+                            end = paragraph.layout.text_anchor.text_segments[0].end_index
+                            text = document.text[start:end] if start < len(document.text) else ""
+                        
+                        all_bounding_boxes.append({
+                            "page": page_number,
+                            "x1": float(vertices[0].x),
+                            "y1": float(vertices[0].y),
+                            "x2": float(vertices[2].x if len(vertices) > 2 else vertices[1].x),
+                            "y2": float(vertices[2].y if len(vertices) > 2 else vertices[1].y),
+                            "text": text[:100] + "..." if len(text) > 100 else text,  # Truncate long text
+                            "confidence": float(paragraph.layout.confidence) if paragraph.layout.confidence else 0.98,
+                            "type": "paragraph",
+                            "category": "paragraph"
+                        })
+        
+        print(f"📊 Extracted {len(extracted_data)} entity fields")
+        print(f"📍 Generated {len(entities_list)} entity bounding boxes")
+        print(f"🔲 Generated {len(all_bounding_boxes)} total bounding boxes (tokens, lines, paragraphs)")
         
         # Log extracted data
         for key, value in extracted_data.items():
@@ -286,11 +364,13 @@ def process_document():
                 'file_size': len(pdf_content),
                 'total_pages': len(document.pages),
                 'total_entities': len(document.entities),
+                'total_bounding_boxes': len(all_bounding_boxes),
                 'gcs_uri': gcs_uri,
                 'processed_at': datetime.now().isoformat()
             },
             'extracted_data': extracted_data,
-            'entities_with_boxes': entities_list
+            'entities_with_boxes': entities_list,
+            'all_bounding_boxes': all_bounding_boxes  # ALL boxes (tokens, lines, paragraphs)
         }
         
         # Save to database
@@ -311,8 +391,10 @@ def process_document():
             "success": True,
             "certificate_id": certificate_id,
             "data": extracted_data,
-            "entities": entities_list,
+            "entities": entities_list,  # High-level extracted entities
+            "all_boxes": all_bounding_boxes,  # ALL bounding boxes (tokens, lines, paragraphs)
             "total_pages": len(document.pages),
+            "total_boxes": len(all_bounding_boxes),
             "database_saved": db_saved,
             "gcs_uploaded": gcs_uri is not None,
             "gcs_uri": gcs_uri,

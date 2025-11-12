@@ -51,6 +51,7 @@ class DocumentAIService {
           if (kDebugMode) {
             debugPrint('✅ Document processed successfully!');
             debugPrint('   Entities: ${(result['entities'] as List).length}');
+            debugPrint('   All boxes: ${(result['all_boxes'] as List?)?.length ?? 0}');
             debugPrint('   Fields extracted: ${(result['data'] as Map).length}');
           }
 
@@ -58,7 +59,9 @@ class DocumentAIService {
             'success': true,
             'data': result['data'] as Map<String, dynamic>,
             'entities': result['entities'] as List,
+            'all_boxes': result['all_boxes'] as List?,  // All bounding boxes
             'total_pages': result['total_pages'],
+            'total_boxes': result['total_boxes'],
           };
         } else {
           throw Exception(result['error'] ?? 'Unknown error from backend');
