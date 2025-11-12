@@ -26,11 +26,24 @@ DB_CONFIG = {
     'password': 'REDACTED_DB_CRED'
 }
 
-def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms):
+def save_to_database(certificate_id, filename, file_size, extracted_data, entities, total_pages, processing_time_ms, raw_response=None):
     """Save processed certificate to PostgreSQL database"""
     try:
         conn = psycopg2.connect(**DB_CONFIG)
         cursor = conn.cursor()
+        
+        # Save raw JSON response to tsdbadmin.raw_transport_tra020
+        if raw_response:
+            cursor.execute("SET search_path TO tsdbadmin;")
+            cursor.execute("""
+                INSERT INTO raw_transport_tra020 (
+                    id, filename, raw_response, processing_time_ms, status
+                ) VALUES (%s, %s, %s, %s, %s)
+            """, (
+                certificate_id, filename, 
+                json.dumps(raw_response),  # Store as JSONB
+                processing_time_ms, 'completed'
+            ))
         
         # Set search path to tsdbadmin schema
         cursor.execute("SET search_path TO tsdbadmin;")
@@ -217,6 +230,23 @@ def process_document():
         certificate_id = str(uuid.uuid4())
         filename = data.get('filename', 'unknown.pdf')
         
+        # Prepare raw response for storage
+        raw_response = {
+            'text': document.text,
+            'pages': len(document.pages),
+            'entities': [
+                {
+                    'type': e.type_,
+                    'mention_text': e.mention_text,
+                    'confidence': float(e.confidence),
+                    'normalized_value': e.normalized_value.text if e.normalized_value else None
+                }
+                for e in document.entities
+            ],
+            'extracted_data': extracted_data,
+            'entities_with_boxes': entities_list
+        }
+        
         # Save to database
         db_saved = save_to_database(
             certificate_id=certificate_id,
@@ -225,7 +255,8 @@ def process_document():
             extracted_data=extracted_data,
             entities=entities_list,
             total_pages=len(document.pages),
-            processing_time_ms=0  # TODO: track actual processing time
+            processing_time_ms=0,  # TODO: track actual processing time
+            raw_response=raw_response
         )
         
         return jsonify({
