@@ -6,6 +6,7 @@ class CAEDocument {
   final CAEDocumentStatus status;
   final Map<String, dynamic>? extractedData;
   final List<EntityBox>? entities;
+  final String? certificateId; // Database certificate ID from backend
   
   CAEDocument({
     required this.id,
@@ -15,6 +16,7 @@ class CAEDocument {
     required this.status,
     this.extractedData,
     this.entities,
+    this.certificateId,
   });
   
   CAEDocument copyWith({
@@ -25,6 +27,7 @@ class CAEDocument {
     CAEDocumentStatus? status,
     Map<String, dynamic>? extractedData,
     List<EntityBox>? entities,
+    String? certificateId,
   }) {
     return CAEDocument(
       id: id ?? this.id,
@@ -34,6 +37,7 @@ class CAEDocument {
       status: status ?? this.status,
       extractedData: extractedData ?? this.extractedData,
       entities: entities ?? this.entities,
+      certificateId: certificateId ?? this.certificateId,
     );
   }
 }
