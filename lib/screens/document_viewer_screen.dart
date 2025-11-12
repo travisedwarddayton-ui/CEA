@@ -199,21 +199,6 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
                   entities: provider.currentDocument?.entities ?? [],
                 ),
               ),
-
-              // Extracted data panel
-              if (provider.currentDocument?.extractedData != null)
-                Container(
-                  height: 200,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[50],
-                    border: Border(
-                      top: BorderSide(color: Colors.grey[300]!),
-                    ),
-                  ),
-                  child: _buildExtractedDataPanel(
-                    provider.currentDocument!.extractedData!,
-                  ),
-                ),
             ],
           );
         },
@@ -221,41 +206,5 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     );
   }
 
-  Widget _buildExtractedDataPanel(Map<String, dynamic> data) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Extracted Data',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...data.entries.map((entry) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 150,
-                  child: Text(
-                    '${entry.key}:',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    entry.value?.toString() ?? 'N/A',
-                    style: TextStyle(color: Colors.grey[700]),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
-      ],
-    );
-  }
+
 }
