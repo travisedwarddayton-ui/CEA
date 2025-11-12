@@ -7,11 +7,12 @@ class DocumentAIService {
   // Backend proxy URL (public sandbox URL) - UPDATED
   static const String backendUrl = 'https://5001-i8dybaps6gjozlrqacaef-b32ec7bb.sandbox.novita.ai/process';
 
-  static Future<Map<String, dynamic>> processDocument(Uint8List pdfBytes) async {
+  static Future<Map<String, dynamic>> processDocument(Uint8List pdfBytes, {String? filename}) async {
     try {
       if (kDebugMode) {
         debugPrint('📄 Processing document with Google Document AI...');
         debugPrint('   Document size: ${pdfBytes.length} bytes');
+        debugPrint('   Filename: ${filename ?? "unknown.pdf"}');
         debugPrint('   Backend URL: $backendUrl');
       }
 
@@ -30,6 +31,7 @@ class DocumentAIService {
         },
         body: jsonEncode({
           'pdf_base64': base64Pdf,
+          'filename': filename ?? 'unknown.pdf',
         }),
       ).timeout(
         const Duration(seconds: 60),
