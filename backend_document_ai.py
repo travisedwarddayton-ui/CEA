@@ -27,20 +27,46 @@ DB_CONFIG = {
     'password': 'REDACTED_DB_CRED'
 }
 
+def is_license_plate(filename):
+    """
+    Detect if filename is a license plate (Spanish format)
+    Examples: 1234ABC, ABC1234, 1234-ABC, etc.
+    """
+    import re
+    # Remove file extension
+    name = filename.replace('.pdf', '').replace('.PDF', '').strip()
+    
+    # Spanish license plate patterns:
+    # Old format: 1234-ABC or 1234ABC (4 digits + 3 letters)
+    # New format: 1234-BBB or 1234BBB (4 digits + 3 letters)
+    # Also: ABC-1234 or ABC1234 (3 letters + 4 digits)
+    pattern = r'^[A-Z]{0,3}\-?[0-9]{4}\-?[A-Z]{0,3}$|^[0-9]{4}\-?[A-Z]{3}$'
+    
+    return bool(re.match(pattern, name.upper()))
+
 def upload_to_gcs(certificate_id, pdf_content, original_filename):
-    """Upload PDF to Google Cloud Storage bucket"""
+    """Upload PDF to Google Cloud Storage bucket with smart folder routing"""
     try:
         bucket = storage_client.bucket(GCS_BUCKET_NAME)
         
-        # Create filename: pdfs/{uuid}.pdf
-        gcs_filename = f"{GCS_FOLDER_PATH}{certificate_id}.pdf"
+        # Detect certificate type based on filename
+        if is_license_plate(original_filename):
+            folder = "pdfs/Transport/"
+            cert_type = "Transport"
+        else:
+            folder = "pdfs/Residential/"
+            cert_type = "Residential"
+        
+        # Create filename: pdfs/Transport/{uuid}.pdf or pdfs/Residential/{uuid}.pdf
+        gcs_filename = f"{folder}{certificate_id}.pdf"
         blob = bucket.blob(gcs_filename)
         
         # Set metadata
         blob.metadata = {
             'original_filename': original_filename,
             'uploaded_at': datetime.now().isoformat(),
-            'certificate_id': certificate_id
+            'certificate_id': certificate_id,
+            'certificate_type': cert_type
         }
         
         # Upload PDF
@@ -52,7 +78,7 @@ def upload_to_gcs(certificate_id, pdf_content, original_filename):
         # Generate GCS URI
         gcs_uri = f"gs://{GCS_BUCKET_NAME}/{gcs_filename}"
         
-        print(f"✅ Uploaded to GCS: {gcs_uri}")
+        print(f"✅ Uploaded to GCS ({cert_type}): {gcs_uri}")
         return gcs_uri
         
     except Exception as e:
