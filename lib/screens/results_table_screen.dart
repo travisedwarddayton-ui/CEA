@@ -172,6 +172,11 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
               }
             },
           ),
+          
+          const SizedBox(height: 24),
+          
+          // Final CAE Decision Card (full width)
+          _buildCAEDecisionCard(eligibility),
         ],
       ),
     );
@@ -1275,6 +1280,450 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCAEDecisionCard(Map<String, dynamic> eligibility) {
+    final itvCalculation = _calculateITVDistance();
+    
+    // Determine if ownership logic is valid
+    final bool ownershipValid = eligibility['eligible'] ?? false;
+    
+    // Determine if ITV data is valid (has at least 2 valid records)
+    final bool itvDataValid = itvCalculation['valid'] ?? false;
+    
+    // Final decision
+    final bool canGenerateCAEs = ownershipValid && itvDataValid;
+    
+    // Build detailed explanation comments
+    List<String> comentarios = [];
+    
+    if (!ownershipValid) {
+      final String ownerReason = eligibility['reason'] ?? 'Ownership criteria not met';
+      comentarios.add('Ownership: $ownerReason');
+      
+      // Add specific ownership issues
+      final List<String> warnings = eligibility['warnings'] ?? [];
+      for (var warning in warnings) {
+        if (warning.contains('baja')) {
+          comentarios.add('⚠️ Vehicle has deregistration record (baja)');
+        }
+      }
+      
+      final titularActual = _data['titular_actual']?.toString() ?? 'N/A';
+      final renting = _data['renting']?.toString().toUpperCase() ?? 'NO';
+      
+      if (titularActual.toUpperCase() != _clientName.toUpperCase()) {
+        comentarios.add('Titular mismatch: Vehicle owned by $titularActual');
+      }
+      
+      if (renting == 'SI' || renting == 'YES' || renting == 'TRUE') {
+        comentarios.add('Renting: Vehicle under rental contract');
+      }
+    }
+    
+    if (!itvDataValid) {
+      final int validRecords = (itvCalculation['valid_rows'] as List?)?.length ?? 0;
+      comentarios.add('ITV data insufficient: Only $validRecords valid record(s), need ≥2');
+    }
+    
+    if (canGenerateCAEs) {
+      final int? distance = itvCalculation['distance'];
+      comentarios.add('✅ All criteria met');
+      comentarios.add('✅ Ownership verified');
+      comentarios.add('✅ ITV data complete (${distance != null ? "${distance.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')} km" : "N/A"})');
+    }
+    
+    final matricula = _data['matricula'] ?? 'N/A';
+    final titularActual = _data['titular_actual'] ?? 'N/A';
+    final batchId = _data['batch_id'] ?? 'N/A';
+    
+    return Card(
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: canGenerateCAEs ? Colors.green : Colors.red,
+          width: 3,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => _showCAEDecisionDetails(canGenerateCAEs, ownershipValid, itvDataValid, comentarios),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header with icon and title
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: canGenerateCAEs ? Colors.green[50] : Colors.red[50],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      canGenerateCAEs ? Icons.verified : Icons.block,
+                      size: 32,
+                      color: canGenerateCAEs ? Colors.green[700] : Colors.red[700],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'CAE Eligibility Decision',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          canGenerateCAEs 
+                              ? 'Susceptible de generar CAEs' 
+                              : 'No susceptible de generar CAEs',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: canGenerateCAEs ? Colors.green[700] : Colors.red[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: Colors.grey[400],
+                    size: 28,
+                  ),
+                ],
+              ),
+              
+              const SizedBox(height: 20),
+              const Divider(height: 1),
+              const SizedBox(height: 20),
+              
+              // Vehicle info
+              Row(
+                children: [
+                  Expanded(child: _buildCompactInfo('License Plate', matricula)),
+                  const SizedBox(width: 16),
+                  Expanded(child: _buildCompactInfo('Owner', titularActual)),
+                  const SizedBox(width: 16),
+                  Expanded(child: _buildCompactInfo('Batch ID', batchId)),
+                ],
+              ),
+              
+              const SizedBox(height: 20),
+              
+              // Status summary
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            ownershipValid ? Icons.check_circle : Icons.cancel,
+                            color: ownershipValid ? Colors.green : Colors.red,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Ownership Logic',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            itvDataValid ? Icons.check_circle : Icons.cancel,
+                            color: itvDataValid ? Colors.green : Colors.red,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'ITV Data',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              
+              if (comentarios.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const Text(
+                  'Comentarios:',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...comentarios.take(3).map((comment) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        comment.contains('✅') ? Icons.check_circle :
+                        comment.contains('⚠️') ? Icons.warning :
+                        Icons.info_outline,
+                        size: 16,
+                        color: comment.contains('✅') ? Colors.green :
+                               comment.contains('⚠️') ? Colors.orange :
+                               Colors.grey[600],
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          comment.replaceAll('✅', '').replaceAll('⚠️', '').trim(),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+                if (comentarios.length > 3)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '+ ${comentarios.length - 3} more...',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+              ],
+              
+              const SizedBox(height: 16),
+              
+              // Click for details hint
+              Center(
+                child: Text(
+                  'Click for details',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCAEDecisionDetails(bool canGenerateCAEs, bool ownershipValid, bool itvDataValid, List<String> comentarios) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              canGenerateCAEs ? Icons.verified : Icons.block,
+              color: canGenerateCAEs ? Colors.green : Colors.red,
+            ),
+            const SizedBox(width: 12),
+            const Text('CAE Eligibility Decision Logic'),
+          ],
+        ),
+        content: Container(
+          width: double.maxFinite,
+          constraints: const BoxConstraints(maxHeight: 600),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Decision Rule
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Decision Rule:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'If ownership logic ✅ AND ITV data ✅',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      Text(
+                        '→ "Susceptible de generar CAEs"',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Else',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      Text(
+                        '→ "No susceptible de generar CAEs"',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                const SizedBox(height: 24),
+                
+                // Status Check
+                const Text(
+                  'Status Check:',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                
+                _buildStatusRow('Ownership Logic', ownershipValid),
+                const SizedBox(height: 8),
+                _buildStatusRow('ITV Data (≥2 valid records)', itvDataValid),
+                
+                const SizedBox(height: 24),
+                
+                // Final Decision
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: canGenerateCAEs ? Colors.green[50] : Colors.red[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: canGenerateCAEs ? Colors.green : Colors.red,
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            canGenerateCAEs ? Icons.verified : Icons.block,
+                            color: canGenerateCAEs ? Colors.green[700] : Colors.red[700],
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Final Decision:',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: canGenerateCAEs ? Colors.green[700] : Colors.red[700],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        canGenerateCAEs 
+                            ? 'Susceptible de generar CAEs' 
+                            : 'No susceptible de generar CAEs',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: canGenerateCAEs ? Colors.green[900] : Colors.red[900],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                if (comentarios.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Detailed Comentarios:',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...comentarios.map((comment) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          comment.contains('✅') ? Icons.check_circle :
+                          comment.contains('⚠️') ? Icons.warning :
+                          Icons.info_outline,
+                          size: 18,
+                          color: comment.contains('✅') ? Colors.green :
+                                 comment.contains('⚠️') ? Colors.orange :
+                                 Colors.grey[600],
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            comment.replaceAll('✅', '').replaceAll('⚠️', '').trim(),
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusRow(String label, bool isValid) {
+    return Row(
+      children: [
+        Icon(
+          isValid ? Icons.check_circle : Icons.cancel,
+          color: isValid ? Colors.green : Colors.red,
+          size: 20,
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 14),
+        ),
+      ],
     );
   }
 }
