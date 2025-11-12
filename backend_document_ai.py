@@ -107,7 +107,7 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
 
 # Google Document AI configuration
 PROJECT_ID = "181508378788"  # Numeric project ID
-LOCATION = "eu"  # Processor is deployed in EU region (transport_tra020)
+LOCATION = "us"  # Processor server deployment is in US region (confirmed by API error)
 PROCESSOR_ID = "4350304ff82aa3f9"  # Existing transport_tra020 processor
 SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 

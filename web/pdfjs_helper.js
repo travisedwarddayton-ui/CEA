@@ -123,7 +123,19 @@ window.renderPdfPage = async function(canvasId, overlayId, pageNumber, scale, en
       viewport: viewport
     };
     
-    await page.render(renderContext).promise;
+    // Cancel any ongoing render operations to prevent canvas conflicts
+    if (window.currentRenderTask) {
+      try {
+        await window.currentRenderTask.cancel();
+      } catch (e) {
+        // Ignore cancellation errors
+      }
+    }
+    
+    // Start new render and store the task
+    window.currentRenderTask = page.render(renderContext);
+    await window.currentRenderTask.promise;
+    window.currentRenderTask = null;
     console.log('✅ PDF page rendered successfully');
     
     // Filter entities for current page only
