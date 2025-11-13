@@ -21,7 +21,7 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
   
   // Animation controllers for timeline checkpoints
   late AnimationController _timelineController;
-  late List<Animation<double>> _checkpointAnimations;
+  List<Animation<double>> _checkpointAnimations = [];
   int _currentCheckpoint = 0;
 
   @override
@@ -84,17 +84,31 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
 
       if (result['success'] == true) {
         final dbData = result['data'] as Map<String, dynamic>;
-        final extractedData = dbData['extracted_data'] as Map<String, dynamic>;
-
-        setState(() {
-          _data = extractedData;
-          _isLoading = false;
-        });
+        
+        if (kDebugMode) {
+          debugPrint('📊 Raw database data keys: ${dbData.keys.toList()}');
+        }
+        
+        // Handle extracted_data being either direct object or nested
+        final extractedData = dbData['extracted_data'] is Map<String, dynamic>
+            ? dbData['extracted_data'] as Map<String, dynamic>
+            : <String, dynamic>{};
 
         if (kDebugMode) {
           debugPrint('✅ Data loaded successfully');
-          debugPrint('   Fields: ${extractedData.keys.length}');
+          debugPrint('   Extracted data fields: ${extractedData.keys.length}');
+          if (extractedData.isEmpty) {
+            debugPrint('⚠️ WARNING: extracted_data is empty!');
+            debugPrint('   Available data keys: ${dbData.keys.toList()}');
+          } else {
+            debugPrint('   Sample fields: ${extractedData.keys.take(5).toList()}');
+          }
         }
+        
+        setState(() {
+          _data = extractedData.isNotEmpty ? extractedData : dbData;
+          _isLoading = false;
+        });
       } else {
         throw Exception(result['error'] ?? 'Failed to load data');
       }
@@ -185,10 +199,16 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
     
     // Initialize animations if not done
     if (_checkpointAnimations.isEmpty || _checkpointAnimations.length != checkpoints.length) {
+      if (kDebugMode) {
+        debugPrint('🎬 Initializing timeline animations for ${checkpoints.length} checkpoints');
+      }
       _initializeCheckpointAnimations(checkpoints.length);
       // Start animation after a short delay
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
+          if (kDebugMode) {
+            debugPrint('▶️ Starting timeline animation');
+          }
           _startTimelineAnimation();
         }
       });
@@ -1864,13 +1884,18 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
   }
   
   Widget _buildTimeline(List<TimelineCheckpoint> checkpoints) {
+    if (kDebugMode && checkpoints.isNotEmpty) {
+      debugPrint('📋 Building timeline with ${checkpoints.length} checkpoints');
+      debugPrint('   Animation states: ${_checkpointAnimations.map((a) => a.value.toStringAsFixed(2)).join(", ")}}');
+    }
+    
     return Column(
       children: List.generate(checkpoints.length, (index) {
         final checkpoint = checkpoints[index];
         final isLast = index == checkpoints.length - 1;
         final animation = index < _checkpointAnimations.length 
             ? _checkpointAnimations[index].value 
-            : 0.0;
+            : 1.0; // Default to fully visible if animation not initialized
         
         return _buildTimelineItem(
           checkpoint: checkpoint,
