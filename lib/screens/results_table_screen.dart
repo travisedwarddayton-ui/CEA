@@ -11,18 +11,56 @@ class ResultsTableScreen extends StatefulWidget {
   State<ResultsTableScreen> createState() => _ResultsTableScreenState();
 }
 
-class _ResultsTableScreenState extends State<ResultsTableScreen> {
+class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProviderStateMixin {
   bool _isLoading = true;
   String? _errorMessage;
   Map<String, dynamic> _data = {};
   
   // Client name for comparison - in real app this would come from user input
   final String _clientName = 'JUAN GARCIA LOPEZ';
+  
+  // Animation controllers for timeline checkpoints
+  late AnimationController _timelineController;
+  late List<Animation<double>> _checkpointAnimations;
+  int _currentCheckpoint = 0;
 
   @override
   void initState() {
     super.initState();
+    
+    // Initialize timeline animation controller
+    _timelineController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3000),
+    );
+    
     _loadDataFromDatabase();
+  }
+  
+  @override
+  void dispose() {
+    _timelineController.dispose();
+    super.dispose();
+  }
+  
+  void _initializeCheckpointAnimations(int checkpointCount) {
+    _checkpointAnimations = List.generate(
+      checkpointCount,
+      (index) => Tween<double>(begin: 0.0, end: 1.0).animate(
+        CurvedAnimation(
+          parent: _timelineController,
+          curve: Interval(
+            index / checkpointCount,
+            (index + 1) / checkpointCount,
+            curve: Curves.easeInOut,
+          ),
+        ),
+      ),
+    );
+  }
+  
+  void _startTimelineAnimation() {
+    _timelineController.forward();
   }
 
   Future<void> _loadDataFromDatabase() async {
@@ -140,53 +178,59 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
 
   Widget _buildEligibilityView() {
     final eligibility = _checkEligibility();
+    final itvCalculation = _calculateITVDistance();
+    
+    // Build timeline checkpoints
+    final checkpoints = _buildTimelineCheckpoints(eligibility, itvCalculation);
+    
+    // Initialize animations if not done
+    if (_checkpointAnimations.isEmpty || _checkpointAnimations.length != checkpoints.length) {
+      _initializeCheckpointAnimations(checkpoints.length);
+      // Start animation after a short delay
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) {
+          _startTimelineAnimation();
+        }
+      });
+    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Vehicle Summary Header
           _buildVehicleSummaryCard(),
           
-          const SizedBox(height: 24),
+          const SizedBox(height: 32),
           
-          // Cards in responsive grid (side by side on larger screens)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Use grid layout for screens wider than 900px
-              if (constraints.maxWidth > 900) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _buildEligibilityCard(eligibility),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildITVDistanceCard(),
-                      ),
-                    ],
-                  ),
-                );
-              } else {
-                // Stack vertically on smaller screens
-                return Column(
-                  children: [
-                    _buildEligibilityCard(eligibility),
-                    const SizedBox(height: 16),
-                    _buildITVDistanceCard(),
-                  ],
-                );
-              }
-            },
+          // Timeline Title
+          Text(
+            'CAE Eligibility Verification Timeline',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[800],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Automated verification process checking eligibility criteria',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[600],
+            ),
           ),
           
-          const SizedBox(height: 24),
+          const SizedBox(height: 32),
           
-          // Final CAE Decision Card (full width)
-          _buildCAEDecisionCard(eligibility),
+          // Animated Timeline
+          AnimatedBuilder(
+            animation: _timelineController,
+            builder: (context, child) {
+              return _buildTimeline(checkpoints);
+            },
+          ),
         ],
       ),
     );
@@ -1750,4 +1794,396 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> {
       ],
     );
   }
+  
+  // Timeline Methods
+  
+  List<TimelineCheckpoint> _buildTimelineCheckpoints(
+    Map<String, dynamic> eligibility,
+    Map<String, dynamic> itvCalculation,
+  ) {
+    final checkpoints = <TimelineCheckpoint>[];
+    
+    // Checkpoint 1: Ownership Verification
+    final bool ownershipValid = eligibility['eligible'] ?? false;
+    checkpoints.add(TimelineCheckpoint(
+      title: 'Ownership Verification',
+      description: eligibility['reason'] ?? 'Checking vehicle ownership',
+      status: ownershipValid ? CheckpointStatus.passed : CheckpointStatus.failed,
+      icon: Icons.person_outline,
+      details: eligibility['checks'] as List? ?? [],
+      warnings: eligibility['warnings'] as List<String>? ?? [],
+    ));
+    
+    // Checkpoint 2: ITV Data Validation
+    final bool itvDataValid = itvCalculation['valid'] ?? false;
+    final int? distance = itvCalculation['distance'];
+    final validRows = (itvCalculation['valid_rows'] as List?)?.length ?? 0;
+    checkpoints.add(TimelineCheckpoint(
+      title: 'ITV Data Validation',
+      description: itvDataValid 
+          ? 'Valid ITV records found: $distance km between last 2 inspections'
+          : 'Insufficient ITV records (need ≥2 valid records)',
+      status: itvDataValid ? CheckpointStatus.passed : CheckpointStatus.failed,
+      icon: Icons.speed,
+      details: [
+        'Total ITV records: ${(itvCalculation['all_rows'] as List?)?.length ?? 0}',
+        'Valid records: $validRows',
+        'Excluded records: ${(itvCalculation['excluded_reasons'] as List?)?.length ?? 0}',
+        if (distance != null) 'Distance: ${distance.toStringAsFixed(0)} km',
+      ],
+      warnings: itvCalculation['excluded_reasons'] as List<String>? ?? [],
+    ));
+    
+    // Checkpoint 3: Final CAE Decision
+    final bool canGenerateCAEs = ownershipValid && itvDataValid;
+    final comentarios = <String>[];
+    
+    if (!ownershipValid) {
+      comentarios.add('Ownership criteria not met');
+    }
+    if (!itvDataValid) {
+      comentarios.add('ITV data insufficient');
+    }
+    if (canGenerateCAEs) {
+      comentarios.add('All verification criteria passed');
+    }
+    
+    checkpoints.add(TimelineCheckpoint(
+      title: 'CAE Eligibility Decision',
+      description: canGenerateCAEs 
+          ? 'Susceptible de generar CAEs'
+          : 'No susceptible de generar CAEs',
+      status: canGenerateCAEs ? CheckpointStatus.passed : CheckpointStatus.failed,
+      icon: canGenerateCAEs ? Icons.verified : Icons.block,
+      details: comentarios,
+      warnings: [],
+      isFinal: true,
+    ));
+    
+    return checkpoints;
+  }
+  
+  Widget _buildTimeline(List<TimelineCheckpoint> checkpoints) {
+    return Column(
+      children: List.generate(checkpoints.length, (index) {
+        final checkpoint = checkpoints[index];
+        final isLast = index == checkpoints.length - 1;
+        final animation = index < _checkpointAnimations.length 
+            ? _checkpointAnimations[index].value 
+            : 0.0;
+        
+        return _buildTimelineItem(
+          checkpoint: checkpoint,
+          index: index,
+          isLast: isLast,
+          animation: animation,
+        );
+      }),
+    );
+  }
+  
+  Widget _buildTimelineItem({
+    required TimelineCheckpoint checkpoint,
+    required int index,
+    required bool isLast,
+    required double animation,
+  }) {
+    final color = checkpoint.status == CheckpointStatus.passed 
+        ? Colors.green 
+        : Colors.red;
+    
+    final isExpanded = _currentCheckpoint == index;
+    
+    return Opacity(
+      opacity: animation,
+      child: Transform.translate(
+        offset: Offset(0, 20 * (1 - animation)),
+        child: Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Timeline line and circle
+                  Column(
+                    children: [
+                      // Circle checkpoint
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        width: checkpoint.isFinal ? 56 : 48,
+                        height: checkpoint.isFinal ? 56 : 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: animation >= 0.8 ? color : Colors.grey[300],
+                          border: Border.all(
+                            color: Colors.white,
+                            width: 4,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: animation >= 0.8 
+                                  ? color.withValues(alpha: 0.3)
+                                  : Colors.grey.withValues(alpha: 0.2),
+                              blurRadius: 8,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          checkpoint.icon,
+                          color: animation >= 0.8 ? Colors.white : Colors.grey[400],
+                          size: checkpoint.isFinal ? 28 : 24,
+                        ),
+                      ),
+                      // Connecting line
+                      if (!isLast)
+                        Expanded(
+                          child: Container(
+                            width: 3,
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  animation >= 0.8 ? color : Colors.grey[300]!,
+                                  Colors.grey[300]!,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  
+                  const SizedBox(width: 24),
+                  
+                  // Content card
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _currentCheckpoint = isExpanded ? -1 : index;
+                        });
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        margin: EdgeInsets.only(bottom: isLast ? 0 : 32),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: animation >= 0.8 ? color : Colors.grey[300]!,
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.grey.withValues(alpha: 0.1),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Header
+                            Padding(
+                              padding: const EdgeInsets.all(20.0),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Text(
+                                              'Step ${index + 1}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.grey[600],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: animation >= 0.8 
+                                                    ? color.withValues(alpha: 0.1)
+                                                    : Colors.grey[100],
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                checkpoint.status == CheckpointStatus.passed 
+                                                    ? 'PASSED' 
+                                                    : 'FAILED',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: animation >= 0.8 ? color : Colors.grey[600],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          checkpoint.title,
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          checkpoint.description,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: Colors.grey[700],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    isExpanded ? Icons.expand_less : Icons.expand_more,
+                                    color: Colors.grey[400],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            
+                            // Expandable details
+                            AnimatedCrossFade(
+                              firstChild: const SizedBox.shrink(),
+                              secondChild: Container(
+                                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Divider(),
+                                    const SizedBox(height: 12),
+                                    
+                                    if (checkpoint.details.isNotEmpty) ...[
+                                      Text(
+                                        'Details:',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey[700],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ...checkpoint.details.map((detail) => Padding(
+                                        padding: const EdgeInsets.only(bottom: 6),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Icon(
+                                              Icons.check_circle_outline,
+                                              size: 16,
+                                              color: Colors.grey[600],
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                detail.toString(),
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: Colors.grey[700],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )),
+                                    ],
+                                    
+                                    if (checkpoint.warnings.isNotEmpty) ...[
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'Warnings:',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.orange[700],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ...checkpoint.warnings.map((warning) => Padding(
+                                        padding: const EdgeInsets.only(bottom: 6),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Icon(
+                                              Icons.warning_amber,
+                                              size: 16,
+                                              color: Colors.orange[700],
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                warning,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: Colors.grey[700],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              crossFadeState: isExpanded 
+                                  ? CrossFadeState.showSecond 
+                                  : CrossFadeState.showFirst,
+                              duration: const Duration(milliseconds: 300),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Timeline data models
+class TimelineCheckpoint {
+  final String title;
+  final String description;
+  final CheckpointStatus status;
+  final IconData icon;
+  final List<dynamic> details;
+  final List<String> warnings;
+  final bool isFinal;
+  
+  TimelineCheckpoint({
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.icon,
+    required this.details,
+    required this.warnings,
+    this.isFinal = false,
+  });
+}
+
+enum CheckpointStatus {
+  passed,
+  failed,
 }
