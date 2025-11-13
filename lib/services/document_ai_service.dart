@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 
 class DocumentAIService {
   // Backend proxy URL (public sandbox URL) - UPDATED
-  static const String backendUrl = 'https://5001-i8dybaps6gjozlrqacaef-b32ec7bb.sandbox.novita.ai/process';
-  static const String queryUrl = 'https://5001-i8dybaps6gjozlrqacaef-b32ec7bb.sandbox.novita.ai/query_latest';
+  static const String backendUrl = 'https://5001-ibgws1ydqqz7jfj0fnluh-de59bda9.sandbox.novita.ai/process';
+  static const String queryUrl = 'https://5001-ibgws1ydqqz7jfj0fnluh-de59bda9.sandbox.novita.ai/query_latest';
 
   static Future<Map<String, dynamic>> processDocument(Uint8List pdfBytes, {String? filename}) async {
     try {
