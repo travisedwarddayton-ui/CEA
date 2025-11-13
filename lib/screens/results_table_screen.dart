@@ -102,6 +102,13 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
             debugPrint('   Available data keys: ${dbData.keys.toList()}');
           } else {
             debugPrint('   Sample fields: ${extractedData.keys.take(5).toList()}');
+            debugPrint('   📋 Vehicle Info:');
+            debugPrint('      matricula: ${extractedData['matricula']}');
+            debugPrint('      marca: ${extractedData['marca']}');
+            debugPrint('      modelo: ${extractedData['modelo']}');
+            debugPrint('      titular_actual: ${extractedData['titular_actual']}');
+            debugPrint('      renting: ${extractedData['renting']}');
+            debugPrint('      historial_titulares length: ${(extractedData['historial_titulares'] as List?)?.length ?? 0}');
           }
         }
         
@@ -624,10 +631,25 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       // Check if client in historial_titulares after 2023-01-01
       checks.add('Checking ownership history after 2023-01-01...');
       
+      if (kDebugMode) {
+        debugPrint('📋 historial_titulares count: ${historialTitulares.length}');
+        for (var i = 0; i < historialTitulares.length; i++) {
+          final record = historialTitulares[i];
+          debugPrint('   Record $i: ${record}');
+        }
+      }
+      
       for (var record in historialTitulares) {
         if (record is Map) {
           final nombre = record['nombre']?.toString().toUpperCase() ?? '';
           final fechaInicio = record['fecha_inicio']?.toString() ?? '';
+          final tipo = record['tipo']?.toString().toUpperCase() ?? '';
+          
+          if (kDebugMode) {
+            debugPrint('   Checking: nombre=$nombre, fecha_inicio=$fechaInicio, tipo=$tipo');
+            debugPrint('   Client search: ${clientUpper.split(' ').first}');
+            debugPrint('   Contains? ${nombre.contains(clientUpper.split(' ').first)}');
+          }
           
           if (nombre.contains(clientUpper.split(' ').first) && fechaInicio.isNotEmpty) {
             // Parse date (DD/MM/YYYY format)
@@ -637,19 +659,21 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
                 final year = int.parse(parts[2]);
                 if (year >= 2023) {
                   clientInHistorialAfter2023 = true;
-                  checks.add('✅ Client had ownership after 2023-01-01 (Date: $fechaInicio)');
+                  checks.add('✅ Client had ownership after 2023-01-01 (Name: $nombre, Date: $fechaInicio, Type: $tipo)');
                   break;
                 }
               }
             } catch (e) {
-              // Ignore parse errors
+              if (kDebugMode) {
+                debugPrint('   Date parse error: $e');
+              }
             }
           }
         }
       }
       
       if (!clientInHistorialAfter2023) {
-        checks.add('❌ No client ownership found after 2023-01-01 in historial_titulares');
+        checks.add('❌ No client ownership found after 2023-01-01 (Searched ${historialTitulares.length} records in historial_titulares)');
       }
     }
     
