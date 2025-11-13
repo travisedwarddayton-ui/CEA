@@ -124,14 +124,16 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           
           return FloatingActionButton.extended(
             onPressed: () {
-              // Get certificate ID from current document
+              // Pass both certificate ID and extracted data directly
               final certificateId = provider.currentDocument?.certificateId;
+              final extractedData = provider.currentDocument?.extractedData;
               
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => ResultsTableScreen(
                     certificateId: certificateId,
+                    initialData: extractedData, // Pass the data directly
                   ),
                 ),
               );

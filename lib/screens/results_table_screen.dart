@@ -4,8 +4,13 @@ import 'package:flutter/foundation.dart';
 
 class ResultsTableScreen extends StatefulWidget {
   final String? certificateId;
+  final Map<String, dynamic>? initialData; // Accept data directly
   
-  const ResultsTableScreen({super.key, this.certificateId});
+  const ResultsTableScreen({
+    super.key, 
+    this.certificateId,
+    this.initialData,
+  });
 
   @override
   State<ResultsTableScreen> createState() => _ResultsTableScreenState();
@@ -34,7 +39,22 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       duration: const Duration(milliseconds: 3000),
     );
     
-    _loadDataFromDatabase();
+    // Use initial data if provided, otherwise load from database
+    if (widget.initialData != null && widget.initialData!.isNotEmpty) {
+      if (kDebugMode) {
+        debugPrint('✅ Using initial data passed from document viewer');
+        debugPrint('   Data keys: ${widget.initialData!.keys.toList()}');
+      }
+      setState(() {
+        _data = widget.initialData!;
+        _isLoading = false;
+      });
+    } else {
+      if (kDebugMode) {
+        debugPrint('⚠️ No initial data provided, loading from database');
+      }
+      _loadDataFromDatabase();
+    }
   }
   
   @override
