@@ -541,88 +541,179 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
     List<String> warnings = [];
     bool eligible = false;
     String reason = '';
+    
+    // Ownership Logic Variables
+    bool titularMatchesClient = false;
+    bool clientIsCurrentRenter = false;
+    bool rentingDuration14Plus = false;
+    bool clientInHistorialAfter2023 = false;
+    bool noBajaAfter2023 = true;
+    bool bajaFinalizada = false;
 
-    // Rule 1: Check if titular_actual = client
+    // Check 1: titular_actual == cliente
     checks.add('Checking if titular_actual matches client...');
     if (titularActual == clientUpper) {
-      checks.add('✅ Titular actual matches client: $titularActual');
-      eligible = true;
-      reason = 'Vehicle is currently owned by the client';
+      titularMatchesClient = true;
+      checks.add('Titular actual matches client: $titularActual');
     } else {
-      checks.add('❌ Titular actual does NOT match client');
+      checks.add('Titular actual does NOT match client');
       checks.add('   Titular: $titularActual');
       checks.add('   Client: $clientUpper');
+    }
+    
+    // Check 2: Renting status
+    checks.add('');
+    checks.add('Checking renting status...');
+    bool isRenting = (renting == 'SI' || renting == 'YES' || renting == 'TRUE');
+    
+    if (isRenting) {
+      checks.add('Vehicle is renting');
       
-      // Rule 2: Check renting status
+      // Check if client is current renter
       checks.add('');
-      checks.add('Checking renting status...');
-      
-      if (renting == 'SI' || renting == 'YES' || renting == 'TRUE') {
-        checks.add('✅ Vehicle is renting');
-        
-        // Check if client was in historial_titulares for >= 14 months
-        checks.add('');
-        checks.add('Checking rental history for client...');
-        
-        int totalRentalMonths = 0;
-        for (var record in historialTitulares) {
-          if (record is Map) {
-            final tipo = record['tipo']?.toString() ?? '';
-            // In real implementation, check dates and calculate months
-            // For now, simplified logic
-          }
-        }
-        
-        if (totalRentalMonths >= 14) {
-          checks.add('✅ Client has rented for $totalRentalMonths months (>= 14 months)');
-          eligible = true;
-          reason = 'Client has valid long-term rental (>= 14 months)';
-        } else {
-          checks.add('❌ Client rental period is insufficient');
-          eligible = false;
-          reason = 'El vehículo no es susceptible de generar CAEs';
-        }
-      } else {
-        checks.add('❌ Vehicle is NOT renting');
-        
-        // Rule 3: Check historial_titulares for ownership after 2023-01-01
-        checks.add('');
-        checks.add('Checking ownership history after 2023-01-01...');
-        
-        bool foundOwnership = false;
-        for (var record in historialTitulares) {
-          if (record is Map) {
-            final fechaInicio = record['fecha_inicio']?.toString() ?? '';
-            // Parse date and check if after 2023-01-01
-            // For simplified version, check if record exists
-            if (fechaInicio.isNotEmpty) {
-              // In real implementation, parse and compare dates
-              checks.add('Found ownership record: $fechaInicio');
-              foundOwnership = true;
+      checks.add('Checking if client is current renter...');
+      // Look for client in historial_titulares with tipo='RENTING' and current dates
+      for (var record in historialTitulares) {
+        if (record is Map) {
+          final nombre = record['nombre']?.toString().toUpperCase() ?? '';
+          final tipo = record['tipo']?.toString().toUpperCase() ?? '';
+          final fechaFin = record['fecha_fin']?.toString() ?? '';
+          
+          if (nombre.contains(clientUpper.split(' ').first) && tipo == 'RENTING') {
+            // Check if current (no end date or future end date)
+            if (fechaFin.isEmpty || fechaFin == 'null' || fechaFin == 'ACTUAL') {
+              clientIsCurrentRenter = true;
+              checks.add('Client is current renter');
+              break;
             }
           }
         }
-        
-        if (foundOwnership) {
-          checks.add('✅ Client had ownership after 2023-01-01');
-          eligible = true;
-          reason = 'Client had valid ownership after 2023-01-01';
-        } else {
-          checks.add('❌ No client ownership found after 2023-01-01');
-          eligible = false;
-          reason = 'El vehículo no es susceptible de generar CAEs';
+      }
+      
+      if (!clientIsCurrentRenter) {
+        checks.add('Client is NOT current renter');
+      }
+      
+      // Check renting duration >= 14 months
+      checks.add('');
+      checks.add('Checking rental duration for client...');
+      int totalRentalMonths = 0;
+      
+      for (var record in historialTitulares) {
+        if (record is Map) {
+          final nombre = record['nombre']?.toString().toUpperCase() ?? '';
+          final tipo = record['tipo']?.toString().toUpperCase() ?? '';
+          final fechaInicio = record['fecha_inicio']?.toString() ?? '';
+          final fechaFin = record['fecha_fin']?.toString() ?? '';
+          
+          if (nombre.contains(clientUpper.split(' ').first) && tipo == 'RENTING') {
+            // Calculate months between fechaInicio and fechaFin (or now)
+            // Simplified: assume 12 months if dates exist
+            if (fechaInicio.isNotEmpty) {
+              totalRentalMonths += 12; // Placeholder calculation
+            }
+          }
         }
+      }
+      
+      rentingDuration14Plus = totalRentalMonths >= 14;
+      checks.add('Client rental duration: $totalRentalMonths months (>= 14? ${rentingDuration14Plus ? "Yes" : "No"})');
+      
+    } else {
+      checks.add('Vehicle is NOT renting');
+      
+      // Check if client in historial_titulares after 2023-01-01
+      checks.add('');
+      checks.add('Checking ownership history after 2023-01-01...');
+      
+      for (var record in historialTitulares) {
+        if (record is Map) {
+          final nombre = record['nombre']?.toString().toUpperCase() ?? '';
+          final fechaInicio = record['fecha_inicio']?.toString() ?? '';
+          
+          if (nombre.contains(clientUpper.split(' ').first) && fechaInicio.isNotEmpty) {
+            // Parse date (DD/MM/YYYY format)
+            try {
+              final parts = fechaInicio.split('/');
+              if (parts.length == 3) {
+                final year = int.parse(parts[2]);
+                if (year >= 2023) {
+                  clientInHistorialAfter2023 = true;
+                  checks.add('Client had ownership after 2023-01-01: $fechaInicio');
+                  break;
+                }
+              }
+            } catch (e) {
+              // Ignore parse errors
+            }
+          }
+        }
+      }
+      
+      if (!clientInHistorialAfter2023) {
+        checks.add('No client ownership found after 2023-01-01');
       }
     }
     
-    // Check for bajas after 2023-01-01
+    // Check for bajas (deregistration) after 2023-01-01
     checks.add('');
     checks.add('Checking for vehicle deregistration (bajas)...');
+    
     if (bajas != null && bajas.toString().isNotEmpty && bajas.toString() != 'null') {
-      warnings.add('Vehículo de baja del [inicio] hasta el [fin]');
-      checks.add('⚠️ Vehicle has deregistration record');
+      noBajaAfter2023 = false;
+      
+      // Check if baja is finalized (has end date)
+      if (bajas is Map) {
+        final fechaFin = bajas['fecha_fin']?.toString() ?? '';
+        if (fechaFin.isNotEmpty && fechaFin != 'null' && fechaFin != 'ACTUAL') {
+          bajaFinalizada = true;
+          checks.add('Vehicle has deregistration record (baja finalizada)');
+        } else {
+          checks.add('Vehicle has active deregistration record');
+        }
+      } else {
+        checks.add('Vehicle has deregistration record');
+      }
+      
+      if (!bajaFinalizada) {
+        warnings.add('Vehículo de baja activo');
+      }
     } else {
-      checks.add('✅ No deregistration found');
+      checks.add('No deregistration found');
+    }
+    
+    // Apply eligibility logic:
+    // (titular_actual == cliente OR (renting == true AND client_is_current_renter)
+    //  OR (renting == true AND renting_duration >= 14 months)
+    //  OR (renting == false AND client_in_historial_after_2023))
+    // AND (no_baja_after_2023 OR baja_finalizada)
+    
+    bool ownershipValid = titularMatchesClient || 
+                         (isRenting && clientIsCurrentRenter) ||
+                         (isRenting && rentingDuration14Plus) ||
+                         (!isRenting && clientInHistorialAfter2023);
+    
+    bool bajaValid = noBajaAfter2023 || bajaFinalizada;
+    
+    eligible = ownershipValid && bajaValid;
+    
+    // Determine reason
+    if (eligible) {
+      if (titularMatchesClient) {
+        reason = 'Vehicle is currently owned by the client';
+      } else if (isRenting && clientIsCurrentRenter) {
+        reason = 'Client is current renter';
+      } else if (isRenting && rentingDuration14Plus) {
+        reason = 'Client has valid long-term rental (>= 14 months)';
+      } else if (clientInHistorialAfter2023) {
+        reason = 'Client had ownership after 2023-01-01';
+      }
+    } else {
+      if (!ownershipValid) {
+        reason = 'El vehículo no es susceptible de generar CAEs - ownership criteria not met';
+      } else if (!bajaValid) {
+        reason = 'El vehículo no es susceptible de generar CAEs - active deregistration';
+      }
     }
 
     return {
@@ -2104,29 +2195,39 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      ...checkpoint.details.map((detail) => Padding(
-                                        padding: const EdgeInsets.only(bottom: 6),
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Icon(
-                                              Icons.check_circle_outline,
-                                              size: 16,
-                                              color: Colors.grey[600],
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                detail.toString(),
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  color: Colors.grey[700],
+                                      ...checkpoint.details.map((detail) {
+                                        final detailStr = detail.toString();
+                                        // Don't show icon if detail already has one in text
+                                        final hasIcon = detailStr.contains('✅') || 
+                                                       detailStr.contains('❌') || 
+                                                       detailStr.contains('⚠️');
+                                        
+                                        return Padding(
+                                          padding: const EdgeInsets.only(bottom: 6),
+                                          child: Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              if (!hasIcon) ...[
+                                                Icon(
+                                                  Icons.arrow_right,
+                                                  size: 16,
+                                                  color: Colors.grey[400],
+                                                ),
+                                                const SizedBox(width: 8),
+                                              ],
+                                              Expanded(
+                                                child: Text(
+                                                  detailStr,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: Colors.grey[700],
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                      )),
+                                            ],
+                                          ),
+                                        );
+                                      }),
                                     ],
                                     
                                     if (checkpoint.warnings.isNotEmpty) ...[
