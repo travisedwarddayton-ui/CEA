@@ -554,23 +554,19 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
     checks.add('Checking if titular_actual matches client...');
     if (titularActual == clientUpper) {
       titularMatchesClient = true;
-      checks.add('Titular actual matches client: $titularActual');
+      checks.add('✅ Titular actual matches client: $titularActual');
     } else {
-      checks.add('Titular actual does NOT match client');
-      checks.add('   Titular: $titularActual');
-      checks.add('   Client: $clientUpper');
+      checks.add('❌ Titular actual does NOT match client (Titular: $titularActual, Client: $clientUpper)');
     }
     
     // Check 2: Renting status
-    checks.add('');
     checks.add('Checking renting status...');
     bool isRenting = (renting == 'SI' || renting == 'YES' || renting == 'TRUE');
     
     if (isRenting) {
-      checks.add('Vehicle is renting');
+      checks.add('✅ Vehicle is renting (renting: $renting)');
       
       // Check if client is current renter
-      checks.add('');
       checks.add('Checking if client is current renter...');
       // Look for client in historial_titulares with tipo='RENTING' and current dates
       for (var record in historialTitulares) {
@@ -583,7 +579,7 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
             // Check if current (no end date or future end date)
             if (fechaFin.isEmpty || fechaFin == 'null' || fechaFin == 'ACTUAL') {
               clientIsCurrentRenter = true;
-              checks.add('Client is current renter');
+              checks.add('✅ Client is current renter (found in historial_titulares)');
               break;
             }
           }
@@ -591,11 +587,10 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       }
       
       if (!clientIsCurrentRenter) {
-        checks.add('Client is NOT current renter');
+        checks.add('❌ Client is NOT current renter');
       }
       
       // Check renting duration >= 14 months
-      checks.add('');
       checks.add('Checking rental duration for client...');
       int totalRentalMonths = 0;
       
@@ -617,13 +612,16 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       }
       
       rentingDuration14Plus = totalRentalMonths >= 14;
-      checks.add('Client rental duration: $totalRentalMonths months (>= 14? ${rentingDuration14Plus ? "Yes" : "No"})');
+      if (rentingDuration14Plus) {
+        checks.add('✅ Client rental duration: $totalRentalMonths months (>= 14 months required)');
+      } else {
+        checks.add('❌ Client rental duration: $totalRentalMonths months (< 14 months required)');
+      }
       
     } else {
-      checks.add('Vehicle is NOT renting');
+      checks.add('✅ Vehicle is NOT renting (renting: $renting)');
       
       // Check if client in historial_titulares after 2023-01-01
-      checks.add('');
       checks.add('Checking ownership history after 2023-01-01...');
       
       for (var record in historialTitulares) {
@@ -639,7 +637,7 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
                 final year = int.parse(parts[2]);
                 if (year >= 2023) {
                   clientInHistorialAfter2023 = true;
-                  checks.add('Client had ownership after 2023-01-01: $fechaInicio');
+                  checks.add('✅ Client had ownership after 2023-01-01 (Date: $fechaInicio)');
                   break;
                 }
               }
@@ -651,12 +649,11 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       }
       
       if (!clientInHistorialAfter2023) {
-        checks.add('No client ownership found after 2023-01-01');
+        checks.add('❌ No client ownership found after 2023-01-01 in historial_titulares');
       }
     }
     
     // Check for bajas (deregistration) after 2023-01-01
-    checks.add('');
     checks.add('Checking for vehicle deregistration (bajas)...');
     
     if (bajas != null && bajas.toString().isNotEmpty && bajas.toString() != 'null') {
@@ -667,19 +664,19 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
         final fechaFin = bajas['fecha_fin']?.toString() ?? '';
         if (fechaFin.isNotEmpty && fechaFin != 'null' && fechaFin != 'ACTUAL') {
           bajaFinalizada = true;
-          checks.add('Vehicle has deregistration record (baja finalizada)');
+          checks.add('✅ Vehicle has deregistration record but it\'s finalized (fecha_fin: $fechaFin)');
         } else {
-          checks.add('Vehicle has active deregistration record');
+          checks.add('❌ Vehicle has active deregistration record (no end date)');
         }
       } else {
-        checks.add('Vehicle has deregistration record');
+        checks.add('❌ Vehicle has deregistration record: ${bajas.toString()}');
       }
       
       if (!bajaFinalizada) {
         warnings.add('Vehículo de baja activo');
       }
     } else {
-      checks.add('No deregistration found');
+      checks.add('✅ No deregistration found');
     }
     
     // Apply eligibility logic:
@@ -2197,27 +2194,47 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
                                       const SizedBox(height: 8),
                                       ...checkpoint.details.map((detail) {
                                         final detailStr = detail.toString();
-                                        // Don't show icon if detail already has one in text
-                                        final hasIcon = detailStr.contains('✅') || 
-                                                       detailStr.contains('❌') || 
-                                                       detailStr.contains('⚠️');
+                                        
+                                        // Determine icon and color based on content
+                                        IconData? icon;
+                                        Color? iconColor;
+                                        
+                                        if (detailStr.contains('✅')) {
+                                          icon = Icons.check_circle;
+                                          iconColor = Colors.green[700];
+                                        } else if (detailStr.contains('❌')) {
+                                          icon = Icons.cancel;
+                                          iconColor = Colors.red[700];
+                                        } else if (detailStr.contains('⚠️')) {
+                                          icon = Icons.warning;
+                                          iconColor = Colors.orange[700];
+                                        } else {
+                                          // For lines without emoji, show subtle indicator
+                                          icon = Icons.chevron_right;
+                                          iconColor = Colors.grey[400];
+                                        }
+                                        
+                                        // Remove emoji from text since we're showing it as icon
+                                        final cleanText = detailStr
+                                            .replaceAll('✅', '')
+                                            .replaceAll('❌', '')
+                                            .replaceAll('⚠️', '')
+                                            .trim();
                                         
                                         return Padding(
                                           padding: const EdgeInsets.only(bottom: 6),
                                           child: Row(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              if (!hasIcon) ...[
-                                                Icon(
-                                                  Icons.arrow_right,
-                                                  size: 16,
-                                                  color: Colors.grey[400],
-                                                ),
-                                                const SizedBox(width: 8),
-                                              ],
+                                              Icon(
+                                                icon,
+                                                size: 16,
+                                                color: iconColor,
+                                              ),
+                                              const SizedBox(width: 8),
                                               Expanded(
                                                 child: Text(
-                                                  detailStr,
+                                                  cleanText,
                                                   style: TextStyle(
                                                     fontSize: 13,
                                                     color: Colors.grey[700],
