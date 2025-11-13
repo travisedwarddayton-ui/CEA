@@ -134,7 +134,12 @@ def save_to_database(certificate_id, filename, file_size, extracted_data, entiti
 PROJECT_ID = "181508378788"  # Numeric project ID
 LOCATION = "eu"  # Processor deployed in EU region
 PROCESSOR_ID = "4350304ff82aa3f9"  # Existing transport_tra020 processor
-SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
+
+# Service account file - try local path first, then /opt/flutter
+import os
+SERVICE_ACCOUNT_FILE = os.path.join(os.path.dirname(__file__), "firebase-admin-sdk.json")
+if not os.path.exists(SERVICE_ACCOUNT_FILE):
+    SERVICE_ACCOUNT_FILE = "/opt/flutter/firebase-admin-sdk.json"
 
 # Google Cloud Storage configuration
 GCS_BUCKET_NAME = "grecert-spain"
