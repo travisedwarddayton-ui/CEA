@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:grecert_cae_processor/providers/document_provider.dart';
 import 'package:grecert_cae_processor/services/document_ai_service.dart';
@@ -127,6 +128,16 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
               // Pass both certificate ID and extracted data directly
               final certificateId = provider.currentDocument?.certificateId;
               final extractedData = provider.currentDocument?.extractedData;
+              
+              // Debug logging
+              debugPrint('🚀 Navigating to ResultsTableScreen');
+              debugPrint('   Certificate ID: $certificateId');
+              debugPrint('   Has extracted data: ${extractedData != null}');
+              if (extractedData != null) {
+                debugPrint('   Data keys: ${extractedData.keys.toList()}');
+                debugPrint('   Data is empty: ${extractedData.isEmpty}');
+                debugPrint('   Matricula: ${extractedData['matricula']}');
+              }
               
               Navigator.push(
                 context,

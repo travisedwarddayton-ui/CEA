@@ -44,14 +44,23 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
       if (kDebugMode) {
         debugPrint('✅ Using initial data passed from document viewer');
         debugPrint('   Data keys: ${widget.initialData!.keys.toList()}');
+        debugPrint('   Matricula: ${widget.initialData!['matricula']}');
       }
       setState(() {
         _data = widget.initialData!;
         _isLoading = false;
       });
+      if (kDebugMode) {
+        debugPrint('✅ _data set successfully, _isLoading = false');
+      }
     } else {
       if (kDebugMode) {
-        debugPrint('⚠️ No initial data provided, loading from database');
+        debugPrint('⚠️ No initial data provided or data is empty');
+        debugPrint('   initialData is null: ${widget.initialData == null}');
+        if (widget.initialData != null) {
+          debugPrint('   initialData isEmpty: ${widget.initialData!.isEmpty}');
+        }
+        debugPrint('   Loading from database instead...');
       }
       _loadDataFromDatabase();
     }
@@ -153,6 +162,17 @@ class _ResultsTableScreenState extends State<ResultsTableScreen> with TickerProv
 
   @override
   Widget build(BuildContext context) {
+    if (kDebugMode) {
+      debugPrint('📺 ResultsTableScreen.build() called');
+      debugPrint('   _isLoading: $_isLoading');
+      debugPrint('   _errorMessage: $_errorMessage');
+      debugPrint('   _data isEmpty: ${_data.isEmpty}');
+      if (_data.isNotEmpty) {
+        debugPrint('   _data keys: ${_data.keys.toList()}');
+        debugPrint('   _data["matricula"]: ${_data['matricula']}');
+      }
+    }
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('CAE Eligibility Verification'),
