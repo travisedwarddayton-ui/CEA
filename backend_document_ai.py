@@ -323,10 +323,26 @@ def process_document():
             raw_document=raw_document
         )
         
+        # Validate PDF before sending to Document AI
+        if not pdf_content.startswith(b'%PDF'):
+            raise Exception("Invalid PDF: File does not start with PDF header")
+        
+        if len(pdf_content) < 100:
+            raise Exception("Invalid PDF: File is too small (< 100 bytes)")
+        
         # Call Document AI
         print("🔄 Calling Google Document AI...")
-        result = client.process_document(request=request_obj)
-        document = result.document
+        try:
+            result = client.process_document(request=request_obj)
+            document = result.document
+        except Exception as doc_ai_error:
+            error_str = str(doc_ai_error)
+            if "Unsupported input file format" in error_str:
+                raise Exception(f"Document AI rejected the PDF: The file format is not supported or the PDF is corrupted. Please ensure you're uploading a valid, unencrypted PDF file.")
+            elif "INVALID_ARGUMENT" in error_str:
+                raise Exception(f"Invalid PDF format: {error_str}")
+            else:
+                raise  # Re-raise the original error
         
         print(f"✅ Document AI response received")
         print(f"   Pages: {len(document.pages)}")
